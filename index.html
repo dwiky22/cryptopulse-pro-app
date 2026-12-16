@@ -7,13 +7,14 @@
 <meta name="description" content="Panel live skor kecenderungan arah BTC, ETH, dan SOL dari data pasar publik. Bukan jaminan naik/turun.">
 <style>
 *{box-sizing:border-box}
-:root{--ink:#141a2e;--mut:#66708c;--line:rgba(120,130,180,.22);--vio:#7c3aed;--cyan:#0891b2;--grn:#059669;--red:#e11d48;--amber:#b45309}
+:root{color-scheme:light;--ink:#141a2e;--mut:#66708c;--line:rgba(120,130,180,.22);--vio:#7c3aed;--cyan:#0891b2;--grn:#059669;--red:#e11d48;--amber:#b45309}
 body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
 background:
- radial-gradient(700px 420px at 8% -5%,rgba(165,243,252,.75),transparent 60%),
- radial-gradient(800px 480px at 95% 0%,rgba(221,214,254,.85),transparent 60%),
- radial-gradient(700px 500px at 50% 110%,rgba(251,207,232,.55),transparent 60%),
- linear-gradient(180deg,#f4f6ff,#eef2ff 40%,#fdf4ff);min-height:100vh}
+ radial-gradient(760px 460px at 6% -6%,rgba(103,232,249,.55),transparent 62%),
+ radial-gradient(860px 520px at 96% -4%,rgba(196,181,253,.65),transparent 62%),
+ radial-gradient(760px 540px at 50% 112%,rgba(249,168,212,.45),transparent 62%),
+ radial-gradient(520px 380px at 78% 42%,rgba(165,243,252,.35),transparent 65%),
+ linear-gradient(180deg,#f7f8ff 0%,#eef2ff 38%,#f5f0ff 72%,#fdf4ff 100%);min-height:100vh}
 .wrap{max-width:1120px;margin:0 auto;padding:18px 14px 44px}
 header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 h1{margin:0;font-size:clamp(26px,4.5vw,38px);letter-spacing:-.02em}
@@ -34,8 +35,8 @@ button.on{outline:2px solid var(--vio)}
 .chip .pr small{display:block}
 .logo{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;flex:none}
 .logo.BTC{background:#f7931a}.logo.ETH{background:#627eea}.logo.SOL{background:linear-gradient(135deg,#9945ff,#14f195)}
-.card{background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:20px;padding:18px;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(90,90,160,.10);margin-top:12px}
-.card h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.card{background:rgba(255,255,255,.66);border:1px solid var(--line);border-radius:20px;padding:18px;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(90,90,160,.10);margin-top:12px}
+.card h2{display:flex;align-items:center;gap:7px;margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
 .pricehead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
 .coinname{display:flex;gap:10px;align-items:center}
 .coinname b{font-size:17px}.coinname small{display:block;color:var(--mut);letter-spacing:.06em;font-size:11px}
@@ -81,6 +82,13 @@ label{font-size:12px;color:var(--mut);display:block;margin:8px 0 4px}
 canvas{width:100%;height:84px;display:block;margin-top:8px}
 .foot{text-align:center;color:var(--mut);font-size:12px;margin-top:22px;line-height:1.6}
 body.focus .below{display:none}
+.excell{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.exlogo{width:22px;height:22px;border-radius:50%;object-fit:cover;background:#fff;border:1px solid var(--line);flex:none}
+.srclogo{width:18px;height:18px;border-radius:50%;object-fit:cover;background:#fff;border:1px solid var(--line);vertical-align:-4px;margin-right:6px;flex:none}
+.hlogo{width:20px;height:20px;border-radius:50%;object-fit:cover;background:#fff;border:1px solid var(--line)}
+.brandstrip{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px}
+.brandstrip img{width:24px;height:24px;border-radius:50%;object-fit:cover;background:#fff;border:1px solid var(--line)}
+.logo img{width:30px;height:30px;border-radius:50%;display:block}
 @media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}.coins{grid-template-columns:1fr}.gaugebox{margin:0 auto}}
 </style>
 </head>
@@ -149,13 +157,13 @@ body.focus .below{display:none}
     <label>Modal (USD)</label><input id="modal" type="number" value="1000" min="0">
     <label>Risiko per trade (%)</label><input id="risk" type="number" value="1" min="0" step="0.1">
   </section>
-  <section class="card"><h2>Likuidasi, CVD &amp; arus dana</h2><div id="flow">—</div></section>
-  <section class="card"><h2>Opsi Deribit, ETF &amp; makro</h2><div id="macro">—</div></section>
+  <section class="card"><h2><img class="hlogo" src="assets/logos/okx.png" alt="OKX">Likuidasi, CVD &amp; arus dana</h2><div id="flow">—</div></section>
+  <section class="card"><h2><img class="hlogo" src="assets/logos/deribit.png" alt="Deribit">Opsi Deribit, ETF &amp; makro</h2><div id="macro">—</div></section>
 </div>
 
 <div class="grid">
-  <section class="card"><h2>Komponen &amp; kontribusi sumber</h2><div id="components">—</div></section>
-  <section class="card"><h2>Harga live per exchange</h2><div id="exchanges">—</div></section>
+  <section class="card"><h2><img class="hlogo" src="assets/logos/coingecko.png" alt="CoinGecko">Komponen &amp; kontribusi sumber</h2><div id="components">—</div></section>
+  <section class="card"><h2><img class="hlogo" src="assets/logos/binance.png" alt="Binance">Harga live per exchange</h2><div id="exchanges">—</div></section>
 </div>
 
 <div class="grid">
@@ -185,14 +193,15 @@ body.focus .below{display:none}
 <div class="grid">
   <section class="card"><h2>Heatmap likuidasi &amp; level magnet (estimasi)</h2><div id="magnet">—</div>
   <p class="mut">Estimasi model dari open interest × rasio long/short, bukan data heatmap berbayar.</p></section>
-  <section class="card"><h2>On-chain, DeFi &amp; minat publik</h2><div id="onchain">—</div></section>
-  <section class="card"><h2>Sumber top</h2><div id="topsrc">—</div></section>
+  <section class="card"><h2><img class="hlogo" src="assets/logos/defillama.png" alt="DefiLlama">On-chain, DeFi &amp; minat publik</h2><div id="onchain">—</div></section>
+  <section class="card"><h2><img class="hlogo" src="assets/logos/coingecko.png" alt="CoinGecko">Sumber top</h2><div id="topsrc">—</div></section>
 </div>
 <section class="card"><h2>Riwayat sinyal &amp; hasilnya</h2>
   <div id="history" class="mut">Belum ada catatan. Skor dicatat otomatis tiap ±5 menit selama halaman terbuka; hasil dinilai setelah 1 jam.</div>
 </section>
 </div>
 
+<div class="brandstrip" aria-label="Sumber data"><img src="assets/logos/binance.png" alt="binance" title="binance"><img src="assets/logos/okx.png" alt="okx" title="okx"><img src="assets/logos/coinbase.png" alt="coinbase" title="coinbase"><img src="assets/logos/kraken.png" alt="kraken" title="kraken"><img src="assets/logos/deribit.png" alt="deribit" title="deribit"><img src="assets/logos/coingecko.png" alt="coingecko" title="coingecko"><img src="assets/logos/defillama.png" alt="defillama" title="defillama"><img src="assets/logos/alternative.png" alt="alternative" title="alternative"><img src="assets/logos/bitbo.png" alt="bitbo" title="bitbo"><img src="assets/logos/yahoo.png" alt="yahoo" title="yahoo"><img src="assets/logos/mempool.png" alt="mempool" title="mempool"><img src="assets/logos/coinmetrics.png" alt="coinmetrics" title="coinmetrics"></div>
 <p class="foot">Data publik: Binance, OKX, CoinGecko, Deribit, Alternative.me, DefiLlama, Bitbo, Yahoo Finance, mempool.space, CoinMetrics.<br>
 Skor = kecenderungan, bukan jaminan naik/turun dan bukan nasihat keuangan. Sumber yang gagal tampil “tidak tersedia”.</p>
 </div>
@@ -202,7 +211,11 @@ const $=(id)=>document.getElementById(id);
 let coin='BTC',last=null,alertOn=false,prevStrong=null;
 const NAMES={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana'};
 const SYM={BTC:'₿',ETH:'Ξ',SOL:'◎'};
-const LOGO={BTC:'https://coin-images.coingecko.com/coins/images/1/standard/bitcoin.png',ETH:'https://coin-images.coingecko.com/coins/images/279/standard/ethereum.png',SOL:'https://coin-images.coingecko.com/coins/images/4128/standard/solana.png'};
+const LOGO={BTC:'assets/logos/btc.png',ETH:'assets/logos/eth.png',SOL:'assets/logos/sol.png'};
+const EXLOGO={Binance:'binance',OKX:'okx',Coinbase:'coinbase',Kraken:'kraken',Bitstamp:'bitstamp',Gemini:'gemini',Bitfinex:'bitfinex',KuCoin:'kucoin',Gate:'gate',MEXC:'mexc',HTX:'htx',Bitget:'bitget',BingX:'bingx',Deribit:'deribit'};
+const BRAND=[['OKX','okx'],['Binance','binance'],['Coinbase','coinbase'],['Deribit','deribit'],['CoinGecko','coingecko'],['DefiLlama','defillama'],['Fear','alternative'],['ETF','bitbo'],['DXY','yahoo'],['VIX','yahoo'],['Nasdaq','yahoo'],['Yield','yahoo'],['CME','yahoo'],['mempool','mempool'],['hashrate','mempool'],['MVRV','coinmetrics'],['NUPL','coinmetrics'],['DEX','defillama'],['stablecoin','defillama'],['berita','gdelt'],['GDELT','gdelt'],['Kraken','kraken'],['KuCoin','kucoin'],['Bitget','bitget'],['Gate','gate'],['MEXC','mexc'],['HTX','htx'],['BingX','bingx'],['Bitfinex','bitfinex'],['Bitstamp','bitstamp'],['Gemini','gemini']];
+const brandImg=(label,cls2='srclogo')=>{const hit=BRAND.find(([k])=>String(label).includes(k));return hit?`<img class="${cls2}" src="assets/logos/${hit[1]}.png" alt="" onerror="this.remove()">`:'';};
+const exCell=(name)=>`<span class="excell"><img class="exlogo" src="assets/logos/${EXLOGO[name]||'coingecko'}.png" alt="${name}" onerror="this.outerHTML='<span class=\\'exlogo\\' style=\\'display:grid;place-items:center;font-size:11px;background:#ede9fe\\'>${name[0]}</span>'">${name}</span>`;
 const fmt=(v,d=2)=>v==null||!isFinite(v)?'tidak tersedia':'$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmtBig=(v)=>v==null||!isFinite(v)?'tidak tersedia':(Math.abs(v)>=1e9?'$'+(v/1e9).toFixed(2)+' M':Math.abs(v)>=1e6?'$'+(v/1e6).toFixed(1)+' jt':'$'+Math.round(v).toLocaleString('en-US'));
 const cls=(v)=>v==null?'':v>0?'pos':v<0?'neg':'';
@@ -342,9 +355,9 @@ function render(d){
     kv('Nasdaq 5 hari',m.Nasdaq?sgn(m.Nasdaq.change5dPct)+'%':'tidak tersedia')+
     (d.coin==='BTC'?kv('Fee mempool / hashrate',(d.fees?d.fees.fastest+' sat/vB':'—')+' / '+(d.hashEH?d.hashEH.toFixed(0)+' EH/s':'—')):'');
   $('components').innerHTML='<table><tr><th>Sumber</th><th>Detail</th><th>Skor</th><th>Kontribusi</th></tr>'+
-    d.components.map(c=>`<tr><td>${c.label}</td><td>${c.detail??'tidak tersedia'}</td><td class="${cls(c.score)}">${c.score??'—'}</td><td class="${cls(c.contribution)}">${c.score==null?'—':(c.contribution>=0?'+':'')+c.contribution}</td></tr>`).join('')+'</table>';
+    d.components.map(c=>`<tr><td>${brandImg(c.label)}${c.label}</td><td>${c.detail??'tidak tersedia'}</td><td class="${cls(c.score)}">${c.score??'—'}</td><td class="${cls(c.contribution)}">${c.score==null?'—':(c.contribution>=0?'+':'')+c.contribution}</td></tr>`).join('')+'</table>';
   $('exchanges').innerHTML='<table><tr><th>Exchange</th><th>Harga</th><th>Selisih</th></tr>'+
-    d.exchanges.map(e=>`<tr><td>${e.name}</td><td>${e.price?fmt(e.price):'tidak tersedia'}</td><td class="${cls(e.diffPct)}">${e.diffPct==null?'—':sgn(e.diffPct,3)+'%'}</td></tr>`).join('')+'</table>';
+    d.exchanges.map(e=>`<tr><td>${exCell(e.name)}</td><td>${e.price?fmt(e.price):'tidak tersedia'}</td><td class="${cls(e.diffPct)}">${e.diffPct==null?'—':sgn(e.diffPct,3)+'%'}</td></tr>`).join('')+'</table>';
   const ex=d.extra||{};
   $('regimeScores').innerHTML=d.regimeScores?
     kv('Skor pembobotan tren',(d.regimeScores.tren>=0?'+':'')+d.regimeScores.tren,cls(d.regimeScores.tren))+
