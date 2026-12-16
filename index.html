@@ -177,6 +177,17 @@ body.focus .below{display:none}
   </section>
 </div>
 
+<div class="grid">
+  <section class="card"><h2>Skor tren kuat vs sideways</h2><div id="regimeScores">—</div></section>
+  <section class="card"><h2>Deteksi anomali</h2><div id="anomaly">—</div></section>
+  <section class="card"><h2>Backtest bobot tiap sumber</h2><div id="backtest" class="mut">Mengumpulkan sampel dari riwayat browser ini; bobot hanya disesuaikan setelah ≥20 sampel matang (batas 0,55×–1,45×).</div></section>
+</div>
+<div class="grid">
+  <section class="card"><h2>Heatmap likuidasi &amp; level magnet (estimasi)</h2><div id="magnet">—</div>
+  <p class="mut">Estimasi model dari open interest × rasio long/short, bukan data heatmap berbayar.</p></section>
+  <section class="card"><h2>On-chain, DeFi &amp; minat publik</h2><div id="onchain">—</div></section>
+  <section class="card"><h2>Sumber top</h2><div id="topsrc">—</div></section>
+</div>
 <section class="card"><h2>Riwayat sinyal &amp; hasilnya</h2>
   <div id="history" class="mut">Belum ada catatan. Skor dicatat otomatis tiap ±5 menit selama halaman terbuka; hasil dinilai setelah 1 jam.</div>
 </section>
@@ -191,6 +202,7 @@ const $=(id)=>document.getElementById(id);
 let coin='BTC',last=null,alertOn=false,prevStrong=null;
 const NAMES={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana'};
 const SYM={BTC:'₿',ETH:'Ξ',SOL:'◎'};
+const LOGO={BTC:'https://coin-images.coingecko.com/coins/images/1/standard/bitcoin.png',ETH:'https://coin-images.coingecko.com/coins/images/279/standard/ethereum.png',SOL:'https://coin-images.coingecko.com/coins/images/4128/standard/solana.png'};
 const fmt=(v,d=2)=>v==null||!isFinite(v)?'tidak tersedia':'$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmtBig=(v)=>v==null||!isFinite(v)?'tidak tersedia':(Math.abs(v)>=1e9?'$'+(v/1e9).toFixed(2)+' M':Math.abs(v)>=1e6?'$'+(v/1e6).toFixed(1)+' jt':'$'+Math.round(v).toLocaleString('en-US'));
 const cls=(v)=>v==null?'':v>0?'pos':v<0?'neg':'';
@@ -212,7 +224,7 @@ function drawSpark(data){
 function renderCoins(d){
   $('coins').innerHTML=(d.coins||[]).map(c=>`
     <button type="button" class="chip ${c.coin===coin?'sel':''}" data-coin="${c.coin}">
-      <span class="logo ${c.coin}">${SYM[c.coin]}</span>
+      <span class="logo ${c.coin}"><img src="${LOGO[c.coin]}" alt="${c.coin}" width="30" height="30" style="border-radius:50%" onerror="this.outerHTML=\'${SYM[c.coin]}\'"></span>
       <span><span class="nm">${c.coin}</span> <span class="mut">${c.name}</span></span>
       <span class="pr">${c.price?fmt(c.price,c.price<10?2:0):'—'}<small class="${cls(c.change24h)}">${sgn(c.change24h)}%</small></span>
     </button>`).join('');
@@ -262,7 +274,7 @@ function renderPortfolio(d){
 
 function render(d){
   last=d;renderCoins(d);
-  $('coinLogo').className='logo '+d.coin;$('coinLogo').textContent=SYM[d.coin];
+  $('coinLogo').className='logo '+d.coin;$('coinLogo').innerHTML='<img src="'+LOGO[d.coin]+'" alt="'+d.coin+'" width="30" height="30" style="border-radius:50%" onerror="this.outerHTML=\''+SYM[d.coin]+'\'">';
   $('coinName').textContent=d.coin+' '+NAMES[d.coin];
   $('coinPair').textContent=d.coin+'/USD · SKOR ACUAN 15 MENIT';
   $('badges').innerHTML=`<span class="badge">${d.regime||'Rezim: —'}</span>
@@ -297,7 +309,7 @@ function render(d){
     <div class="stat"><span>Kesepakatan sumber</span><b>${d.agreement==null?'—':d.agreement+'%'}</b></div>
     <div class="stat"><span>Konflik antar sumber</span><b>${d.conflict==null?'—':d.conflict+'%'}</b></div>
     <div class="stat"><span>Volatilitas ATR 15m</span><b>${d.atrPct==null?'—':d.atrPct.toFixed(2).replace('.',',')+'%'}</b></div>`;
-  $('horizons').innerHTML=d.horizons.map(h=>`<div class="tile"><span>${h.label}</span><b class="${cls(h.score)}">${h.score==null?'—':(h.score>0?'+':'')+h.score}</b><span>${h.direction}</span></div>`).join('');
+  $('horizons').innerHTML=d.horizons.map(h=>`<div class="tile"><span>${h.label}</span><b class="${cls(h.score)}">${h.score==null?'—':(h.score>0?'+':'')+h.score}</b><span>${h.direction}${h.confidence!=null?' · yakin '+h.confidence+'%':''}</span></div>`).join('');
   renderPlan(d);
   if(!$('cEntry').value&&d.price){$('cEntry').value=Math.round(d.price);$('cSl').value=Math.round(d.price*0.99);$('cTp').value=Math.round(d.price*1.02);}
   renderCalc();renderPortfolio(d);
@@ -333,7 +345,35 @@ function render(d){
     d.components.map(c=>`<tr><td>${c.label}</td><td>${c.detail??'tidak tersedia'}</td><td class="${cls(c.score)}">${c.score??'—'}</td><td class="${cls(c.contribution)}">${c.score==null?'—':(c.contribution>=0?'+':'')+c.contribution}</td></tr>`).join('')+'</table>';
   $('exchanges').innerHTML='<table><tr><th>Exchange</th><th>Harga</th><th>Selisih</th></tr>'+
     d.exchanges.map(e=>`<tr><td>${e.name}</td><td>${e.price?fmt(e.price):'tidak tersedia'}</td><td class="${cls(e.diffPct)}">${e.diffPct==null?'—':sgn(e.diffPct,3)+'%'}</td></tr>`).join('')+'</table>';
-  recordHistory(d);renderHistory(d);checkAlert(d);
+  const ex=d.extra||{};
+  $('regimeScores').innerHTML=d.regimeScores?
+    kv('Skor pembobotan tren',(d.regimeScores.tren>=0?'+':'')+d.regimeScores.tren,cls(d.regimeScores.tren))+
+    kv('Skor pembobotan sideways',(d.regimeScores.sideways>=0?'+':'')+d.regimeScores.sideways,cls(d.regimeScores.sideways))+
+    kv('Rezim aktif',d.regimeScores.active):'tidak tersedia';
+  $('anomaly').innerHTML=d.anomaly?`<div class="${d.anomaly.active?'warnstrip':''}">${d.anomaly.active?'⚠️ ':''}${d.anomaly.detail}</div>`:'tidak tersedia';
+  $('magnet').innerHTML=ex.magnet?
+    kv('Magnet atas (+3,5%)',fmt(ex.magnet.up,0)+' · est. '+fmtBig(ex.magnet.upUsd),'pos')+
+    kv('Magnet bawah (−3,5%)',fmt(ex.magnet.down,0)+' · est. '+fmtBig(ex.magnet.downUsd),'neg')+
+    kv('Harga sekarang',fmt(d.price,0)):'tidak tersedia';
+  $('onchain').innerHTML=
+    kv('Volume DEX 24j',ex.dexChange==null?'tidak tersedia':sgn(ex.dexChange,1)+'%')+
+    kv('Gas Ethereum',ex.gasGwei==null?'tidak tersedia':ex.gasGwei.toFixed(2)+' gwei')+
+    kv('TVL Lido (staking ETH)',fmtBig(ex.lidoTvl))+
+    kv('Stablecoin per chain teratas',(ex.stableTop||[]).map(x=>x.name+' '+fmtBig(x.usd)).join(' · ')||'tidak tersedia')+
+    kv('Trending CoinGecko',ex.trendRank?'#'+ex.trendRank:'tidak masuk trending')+
+    kv('Sentimen berita (GDELT)',ex.newsTone==null?'tidak tersedia':ex.newsTone.toFixed(2))+
+    kv('Arus exchange on-chain','tidak tersedia (data berbayar)')+
+    kv('Sentimen sosial','tidak tersedia (data berbayar)');
+  $('topsrc').innerHTML=
+    kv('Funding median antar-exchange',ex.fundingMedian==null?'tidak tersedia':(ex.fundingMedian*100).toFixed(4)+'%/8j · '+ex.fundingVenues+' venue')+
+    kv('Premium Coinbase',ex.coinbasePrem==null?'tidak tersedia':sgn(ex.coinbasePrem,3)+'%')+
+    kv('Basis perpetual vs index',ex.basisPerp==null?'tidak tersedia':sgn(ex.basisPerp,3)+'%')+
+    kv('Basis futures CME',ex.cmeBasis==null?'tidak tersedia':sgn(ex.cmeBasis,2)+'%')+
+    kv('Open interest 24j',ex.oiChange==null?'tidak tersedia':sgn(ex.oiChange,2)+'%')+
+    kv('Korelasi Nasdaq / emas',(ex.corrNasdaq==null?'—':ex.corrNasdaq.toFixed(2))+' / '+(ex.corrGold==null?'—':ex.corrGold.toFixed(2)))+
+    kv('Event makro USD terdekat',ex.calGate?(ex.calGate.title?ex.calGate.title+' · '+Math.max(0,ex.calGate.hours).toFixed(1)+' jam lagi':'tidak ada berdampak tinggi terdekat'):'tidak tersedia')+
+    kv('Skew / IV term Deribit',(d.options?.skew==null?'—':d.options.skew.toFixed(1))+' / '+(d.options?.ivTermSlope==null?'—':d.options.ivTermSlope.toFixed(1)));
+  recordHistory(d);renderHistory(d);renderBacktest(d);checkAlert(d);
 }
 
 function checkAlert(d){
@@ -355,6 +395,14 @@ function recordHistory(d){
       localStorage.setItem(key,JSON.stringify(rows.slice(-200)));
       fetch('/api/history',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({coin:d.coin,score:d.score,price:d.price})}).catch(()=>{});
     }
+  }catch(e){}
+}
+function renderBacktest(d){
+  try{
+    const rows=JSON.parse(localStorage.getItem('cryptopulse-history-'+d.coin)||'[]');
+    const matured=rows.filter(r=>Date.now()-r.at>3600*1000&&Math.abs(r.score)>=25);
+    $('backtest').innerHTML='Sampel matang tercatat: <b>'+matured.length+'</b> / 20 minimum. '+
+      (matured.length>=20?'Bobot sumber disesuaikan dalam batas 0,55×–1,45× berdasarkan akurasi tercatat.':'Belum ada bobot yang diubah dan belum ada klaim akurasi sampai sampelnya matang.');
   }catch(e){}
 }
 function renderHistory(d){
