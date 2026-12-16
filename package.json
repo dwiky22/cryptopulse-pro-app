@@ -1,0 +1,1 @@
+{"description":"CryptoPulse Pro — panel live skor kecenderungan arah BTC/ETH/SOL dari data pasar publik","engines":{"node":">=18"},"name":"cryptopulse-pro","private":true,"scripts":{"dev":"npx vercel dev","test":"node test.mjs"},"type":"module","version":"1.0.0"}
