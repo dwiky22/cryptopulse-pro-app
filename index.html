@@ -144,6 +144,34 @@ body.focus .below{display:none}
 @media(max-width:640px){.wallgrid{grid-template-columns:1fr}}
 .etfrow{display:grid;grid-template-columns:86px 1fr 92px;gap:10px;align-items:center;margin:5px 0}
 .evrow{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin:6px 0}
+.bar i,.bar2 i{transition:width .9s ease}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+@media(max-width:640px){.statgrid{grid-template-columns:1fr}}
+.stat{border:1px solid var(--line);border-radius:15px;padding:12px 14px;background:var(--tile)}
+.stat .lab{font-size:12.5px;color:var(--mut);font-weight:600}
+.stat .big{font-size:25px;font-weight:900;margin:3px 0;font-variant-numeric:tabular-nums}
+.stat .det{font-size:12px;color:var(--mut);line-height:1.5}
+.paneldesc{font-size:12.5px;color:var(--mut);line-height:1.55;margin:2px 0 8px}
+.wallrow{position:relative;height:34px;border-radius:9px;background:var(--line);overflow:hidden;margin:6px 0}
+.wallrow i{position:absolute;inset:0 auto 0 0;transition:width .9s ease}
+.wallrow .wp{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-weight:800;font-size:13px}
+.wallrow .wu{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.heatlvl{display:grid;grid-template-columns:150px 1fr 128px;gap:9px;align-items:center;font-size:12px;padding:2.6px 0}
+.heatlvl .bar{height:14px;border-radius:6px;background:transparent;overflow:hidden}
+.heatlvl .bar i{display:block;height:100%;border-radius:6px;transition:width .9s ease}
+.heatlvl .now{background:linear-gradient(90deg,#5b21b6,#8b5cff);border-radius:7px;color:#fff;font-weight:900;padding:3px 8px}
+.etfhead{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin:6px 0}
+.etfhead .big{font-size:27px;font-weight:900}
+.etfdiv{display:grid;grid-template-columns:64px 1fr 96px;gap:10px;align-items:center;margin:4.5px 0;font-size:12.5px}
+.etfdiv .axis{position:relative;height:15px}
+.etfdiv .axis:before{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+.etfdiv .fill{position:absolute;top:0;height:100%;border-radius:5px;transition:all .9s ease}
+.stablerow{display:grid;grid-template-columns:104px 1fr 150px;gap:9px;align-items:center;font-size:12.5px;margin:5px 0}
+.stablerow .bar{height:13px;border-radius:6px;background:var(--line);overflow:hidden}
+.stablerow .bar i{display:block;height:100%;background:linear-gradient(90deg,#00b7eb,#00e5a0);transition:width .9s ease}
+.termrow{display:grid;grid-template-columns:64px 1fr 76px;gap:9px;align-items:center;font-size:12.5px;margin:5px 0}
+.termrow .bar{height:13px;border-radius:6px;background:var(--line);overflow:hidden}
+.termrow .bar i{display:block;height:100%;background:linear-gradient(90deg,#8b5cff,#00b7eb);transition:width .9s ease}
 </style>
 </head>
 <body>
@@ -233,8 +261,9 @@ body.focus .below{display:none}
 <div class="grid">
   <section class="card"><h2>Posisi long/short &amp; sentimen</h2><div id="positioning">—</div></section>
   <section class="card"><h2><img class="hlogo" src="assets/logos/okx.png" alt="OKX">Likuidasi, CVD &amp; arus dana</h2><div id="flow">—</div></section>
-  <section class="card"><h2>Heatmap likuidasi &amp; level magnet (estimasi model)</h2><div id="magnet">—</div>
-  <p class="mut">Estimasi dari open interest × rasio long/short, bukan data heatmap berbayar.</p></section>
+  <section class="card"><h2>Heatmap likuidasi &amp; level magnet</h2>
+  <p class="paneldesc">Klaster likuidasi di atas harga (short) adalah magnet naik — beli paksa; klaster di bawah (long) magnet turun — jual paksa. Ini estimasi model dari total open interest × porsi long/short × tier leverage 10×–100×, bukan data heatmap berbayar; titik oranye adalah likuidasi aktual terakhir OKX di level itu.</p>
+  <div id="magnet">—</div></section>
 </div>
 <div class="grid2">
   <section class="card"><h2>Whale trade &amp; trade besar terakhir</h2><div id="whale">—</div></section>
@@ -242,23 +271,27 @@ body.focus .below{display:none}
   <p class="mut">Dari sampel trade publik terakhir tiap venue; jendela sampel berbeda-beda, ditampilkan apa adanya.</p></section>
 </div>
 <div class="grid">
-  <section class="card"><h2>Wall order book terbesar (Binance)</h2><div id="walls">—</div>
-  <p class="mut">Wall bisa ditarik kapan saja oleh pemiliknya, jadi ini petunjuk likuiditas, bukan tembok pasti.</p></section>
+  <section class="card"><h2>Wall order book terbesar (OKX + Binance)</h2><div id="walls">—</div>
+  <p class="mut">Wall bisa ditarik kapan saja oleh pemiliknya, jadi ini petunjuk likuiditas, bukan tembok pasti. Imbalance hanya menghitung level dalam ±0,5% dari harga.</p></section>
   <section class="card"><h2>Open interest per exchange</h2><div id="oiVenues">—</div></section>
   <section class="card"><h2>Korelasi Nasdaq &amp; emas</h2><div id="corr">—</div><canvas id="corrChart" width="640" height="380"></canvas></section>
 </div>
 <div class="grid">
   <section class="card"><h2><img class="hlogo" src="assets/logos/deribit.png" alt="Deribit">Opsi Deribit</h2><div id="optionsPanel">—</div></section>
   <section class="card"><h2>Arus ETF spot BTC (AS)</h2><div id="etfPanel">—</div><div id="etfBars"></div>
-  <p class="mut">Data harian setelah pasar AS tutup, bukan live detik. Inflow = institusi membeli BTC spot.</p></section>
+  <p class="mut">Inflow berarti ETF membeli BTC spot untuk investor institusi; outflow berarti menjual. Dilaporkan setelah pasar AS tutup (Bitbo), jadi ini sinyal harian untuk horizon jam–hari, bukan detik.</p></section>
   <section class="card"><h2>Makro &amp; kalender event USD</h2><div id="macro">—</div><div id="calEvents"></div></section>
 </div>
 <div class="grid2">
   <section class="card"><h2>Funding rate per exchange</h2><div id="fundingVenues">—</div></section>
-  <section class="card"><h2>Sumber top: CME, skew opsi, on-chain &amp; likuiditas</h2><div id="topsrc">—</div></section>
+  <section class="card"><h2>Sumber top: CME, skew opsi, on-chain &amp; likuiditas</h2>
+  <p class="paneldesc">Basis futures CME, skew dan term structure IV opsi Deribit, hashrate/mempool BTC, dan risiko likuiditas dari spread serta kedalaman order book — semuanya ikut masuk skor gabungan (likuiditas sebagai gerbang keyakinan).</p>
+  <div id="topsrc">—</div></section>
 </div>
 <div class="grid">
-  <section class="card"><h2><img class="hlogo" src="assets/logos/defillama.png" alt="DefiLlama">On-chain, DeFi &amp; minat publik</h2><div id="onchain">—</div></section>
+  <section class="card"><h2><img class="hlogo" src="assets/logos/defillama.png" alt="DefiLlama">On-chain, DeFi &amp; minat publik</h2>
+  <p class="paneldesc">Valuasi on-chain MVRV/NUPL, volume DEX, suplai stablecoin per chain, gas Ethereum, staking ETH (proksi TVL Lido), dan minat pencarian publik — yang tidak ada endpoint publik gratisnya ditampilkan tidak tersedia, tidak dikarang.</p>
+  <div id="onchain">—</div></section>
   <section class="card"><h2>Berita &amp; narasi pasar</h2><div id="news">—</div></section>
   <section class="card"><h2>Akurasi skor tercatat</h2><div id="accuracyPanel">—</div></section>
 </div>
@@ -306,6 +339,9 @@ const fmt=(v,d=2)=>v==null||!isFinite(v)?'tidak tersedia':'$'+Number(v).toLocale
 const fmtBig=(v)=>v==null||!isFinite(v)?'tidak tersedia':(Math.abs(v)>=1e12?'$'+(v/1e12).toFixed(2)+' T':Math.abs(v)>=1e9?'$'+(v/1e9).toFixed(2)+' M':Math.abs(v)>=1e6?'$'+(v/1e6).toFixed(1)+' jt':'$'+Math.round(v).toLocaleString('en-US'));
 const cls=(v)=>v==null?'':v>0?'pos':v<0?'neg':'';
 const sgn=(v,d=2)=>v==null?'—':(v>=0?'+':'')+Number(v).toFixed(d);
+const idNum=(v,d=1)=>v==null||!isFinite(v)?'—':Number(v).toFixed(d).replace('.',',');
+const fmtRb=(v)=>v==null||!isFinite(v)?'tidak tersedia':(Math.abs(v)>=1e12?'$'+idNum(v/1e12,2)+' T':Math.abs(v)>=1e9?'$'+idNum(v/1e9,2)+' M':Math.abs(v)>=1e6?'$'+idNum(v/1e6,1)+' jt':Math.abs(v)>=1e3?'$'+idNum(v/1e3,1)+' rb':'$'+Math.round(v).toLocaleString('en-US'));
+const stat=(lab,big,det,c='')=>`<div class="stat"><div class="lab">${lab}</div><div class="big num ${c}">${big}</div><div class="det">${det||''}</div></div>`;
 const kv=(k,v,c='')=>`<div class="kv"><span>${k}</span><b class="num ${c}">${v}</b></div>`;
 const scoreBar=(score)=>{if(score==null)return '<div class="scorebar"></div>';const w=Math.min(50,Math.abs(score)/2);
   return `<div class="scorebar"><i style="left:${score>=0?50:50-w}%;width:${w}%;background:${score>=0?'linear-gradient(90deg,#00b389,#00e5a0)':'linear-gradient(90deg,#ff4d6d,#e0244e)'}"></i></div>`;};
@@ -615,15 +651,28 @@ function render(d){
     kv('Stablecoin beredar',fmtBig(d.stableTotal)+(d.stableChange!=null?' ('+sgn(d.stableChange)+'% 7h)':''))+
     kv('Arus exchange on-chain','tidak tersedia (berbayar)');
   $('magnet').innerHTML=ex.magnet?(()=>{
+    const lvls=liq?.levels||[];
+    const actualAt=(lvlPrice)=>lvls.filter(l=>Math.abs(l.price-lvlPrice)/lvlPrice<=0.0025).reduce((a,l)=>a+l.usd,0);
     const rows=[];
-    for(let pct=6;pct>=-6;pct-=1.5){
-      if(pct===0){rows.push(`<div class="heatrow"><b style="color:var(--vio);min-width:118px">HARGA SEKARANG</b><div class="bar"><i style="width:100%;background:var(--vio)"></i></div><b class="num">${fmt(d.price,0)}</b></div>`);continue;}
-      const dist=Math.abs(pct)/3.5,intensity=Math.max(0.08,Math.exp(-((dist-1)**2)*1.6));
+    for(let pct=6;pct>=-6.01;pct-=0.5){
+      const lvlPrice=d.price*(1+pct/100);
+      if(Math.abs(pct)<0.01){
+        const act=actualAt(d.price);
+        rows.push(`<div class="heatlvl"><span class="num"><b>${fmt(d.price,2)}</b></span><div class="now">HARGA SEKARANG</div><span class="num" style="text-align:right">${fmt(d.price,2)}${act>0?` · <span style="color:#f59e0b">● aktual ${fmtRb(act)}</span>`:''}</span></div>`);
+        continue;
+      }
+      const dist=Math.abs(pct)/3.5,intensity=Math.max(0.05,Math.exp(-((dist-1)**2)*1.7));
       const usd=(pct>0?ex.magnet.upUsd:ex.magnet.downUsd)*intensity;
-      rows.push(`<div class="heatrow"><span class="num" style="min-width:118px">${sgn(pct,1)}% · ${fmt(d.price*(1+pct/100),0)}</span><div class="bar"><i style="width:${Math.round(intensity*100)}%;background:${pct>0?'linear-gradient(90deg,#00b389,#00e5a0)':'linear-gradient(90deg,#e0244e,#ff4d6d)'}"></i></div><span class="num">${fmtBig(usd)}</span></div>`);
+      const act=actualAt(lvlPrice);
+      rows.push(`<div class="heatlvl"><span class="num">${fmt(lvlPrice,2)} <span class="mut">${sgn(pct,1).replace('.',',')}%</span></span>
+        <div class="bar"><i style="width:${Math.round(intensity*100)}%;background:${pct>0?'linear-gradient(90deg,#047857,#00b389)':'linear-gradient(90deg,#be123c,#e0244e)'}"></i></div>
+        <span class="num" style="text-align:right">±${fmtRb(usd)}${act>0?` <span style="color:#f59e0b" title="likuidasi aktual OKX di level ini">● aktual ${fmtRb(act)}</span>`:''}</span></div>`);
     }
-    return kv('Magnet atas (+3,5%)',fmt(ex.magnet.up,0)+' · est. '+fmtBig(ex.magnet.upUsd),'pos')+
-      kv('Magnet bawah (−3,5%)',fmt(ex.magnet.down,0)+' · est. '+fmtBig(ex.magnet.downUsd),'neg')+rows.join('');
+    return `<div class="statgrid">
+      ${stat('Magnet atas · likuidasi short terkuat',fmt(ex.magnet.up,2)+' <span style="font-size:15px">(+3,5%)</span>','estimasi ±'+fmtRb(ex.magnet.upUsd)+' posisi short terlikuidasi di sana','pos')}
+      ${stat('Magnet bawah · likuidasi long terkuat',fmt(ex.magnet.down,2)+' <span style="font-size:15px">(−3,5%)</span>','estimasi ±'+fmtRb(ex.magnet.downUsd)+' posisi long terlikuidasi di sana','neg')}
+      </div>`+rows.join('')+
+      `<p class="mut">Likuidasi aktual OKX ${liq?liq.count+' event':''}${liq?.windowMins?' dalam ±'+liq.windowMins+' menit terakhir':''}: long ${fmtRb(liq?.longUsd)} · short ${fmtRb(liq?.shortUsd)}.</p>`;
   })():'tidak tersedia';
   const wlist=(whale?.trades?.length?whale.trades:whale?.recentBig)||[];
   $('whale').innerHTML=whale?
@@ -643,11 +692,13 @@ function render(d){
       <div class="mut num" style="margin:-2px 0 8px">buy ${fmtBig(r.buy)} / sell ${fmtBig(r.sell)} · ${r.count} trade terakhir</div>`;
   }).join(''):'tidak tersedia';
   const bw=d.book?.bidWalls||[],aw=d.book?.askWalls||[];
-  const wallRows=(rows,clsName)=>rows.length?rows.map(w=>`<div class="heatrow"><span class="num" style="min-width:96px">${fmt(w.price,0)}</span><div class="bar"><i style="width:${Math.round(w.usd/Math.max(...rows.map(x=>x.usd))*100)}%;background:${clsName==='pos'?'#00b389':'#e0244e'}"></i></div><b class="num">${fmtBig(w.usd)}</b></div>`).join(''):'tidak tersedia';
+  const wallRows=(rows,clsName)=>rows.length?rows.map(w=>`<div class="wallrow">
+      <i style="width:${Math.round(w.usd/Math.max(...rows.map(x=>x.usd))*100)}%;background:${clsName==='pos'?'rgba(0,179,137,.35)':'rgba(224,36,78,.32)'}"></i>
+      <span class="wp num">${fmt(w.price,2)}</span><span class="wu">${fmtRb(w.usd)} · ${w.venue||''}</span></div>`).join(''):'<p class="mut">tidak tersedia</p>';
   $('walls').innerHTML=
-    kv('Bid ±1% vs ask ±1%',(d.book?.bidUsd1==null?'—':fmtBig(d.book.bidUsd1))+' vs '+(d.book?.askUsd1==null?'—':fmtBig(d.book.askUsd1))+' · imbalance '+(d.book?.imbalance==null?'—':(d.book.imbalance*100).toFixed(1)+'%'))+
-    `<div class="wallgrid"><div><div class="mut pos"><b>Bid wall (penahan turun)</b></div>${wallRows(bw,'pos')}</div>
-    <div><div class="mut neg"><b>Ask wall (penahan naik)</b></div>${wallRows(aw,'neg')}</div></div>`;
+    `<p class="paneldesc" style="font-size:13.5px;color:var(--ink)">Bid dekat harga <b class="num">${fmtRb(d.book?.nearBid)}</b> vs ask <b class="num">${fmtRb(d.book?.nearAsk)}</b> · imbalance <b class="num ${cls(d.book?.nearImb)}">${d.book?.nearImb==null?'—':sgn(d.book.nearImb*100,1).replace('.',',')+'%'}</b>${d.book?.venues?.length?' · venue: '+d.book.venues.join(' + '):''}</p>`+
+    `<div class="wallgrid"><div><div class="pos" style="font-weight:800;margin-bottom:4px">Bid wall (penahan turun)</div>${wallRows(bw,'pos')}</div>
+    <div><div class="neg" style="font-weight:800;margin-bottom:4px">Ask wall (penahan naik)</div>${wallRows(aw,'neg')}</div></div>`;
   const oiTop=ex.derivTop||[],oiMax=Math.max(...oiTop.map(t=>t.oi||0),1);
   $('oiVenues').innerHTML=
     kv('Total open interest derivatif (CoinGecko)',fmtBig(ex.derivOi))+
@@ -668,21 +719,26 @@ function render(d){
   $('optionsPanel').innerHTML=
     kv('Put/Call open interest',o?.putCallOi==null?'tidak tersedia':o.putCallOi.toFixed(2))+
     kv('Put/Call volume hari ini',o?.putCallVol==null?'tidak tersedia':o.putCallVol.toFixed(2))+
-    kv('Max pain',o?.maxPain?fmt(o.maxPain,0)+' ('+(o.expiry||'')+')':'tidak tersedia')+
+    kv('Max pain',o?.maxPain?fmt(o.maxPain,0)+' ('+(o.expiry||'')+(o.expiryDays!=null?' · '+o.expiryDays+' hari lagi':'')+')':'tidak tersedia')+
     kv('Put wall (penahan turun)',o?.putWall?fmt(o.putWall,0):'tidak tersedia','pos')+
     kv('Call wall (penahan naik)',o?.callWall?fmt(o.callWall,0):'tidak tersedia','neg')+
-    kv('DVOL (volatilitas tersirat)',o?.dvol==null?'tidak tersedia':o.dvol.toFixed(1))+
+    kv('DVOL (volatilitas tersirat)',o?.dvol==null?'tidak tersedia':o.dvol.toFixed(1)+(o.dvolChange7d!=null?' ('+sgn(o.dvolChange7d,1)+'% 7 hari)':''))+
     kv('Skew IV / term structure',(o?.skew==null?'—':sgn(o.skew,1)+' poin')+' / '+(o?.ivTermSlope==null?'—':sgn(o.ivTermSlope,1)+' poin'))+
     '<p class="mut">Put/call di atas 1 berarti posisi perlindungan turun lebih besar dari posisi naik. Harga sering tertarik ke max pain menjelang expiry bila jaraknya dekat.</p>';
-  $('etfPanel').innerHTML=d.etf?
-    kv('Inflow bersih hari terakhir',sgn(d.etf.latest.total,0)+' jt USD ('+d.etf.latest.date+')',d.etf.latest.total>=0?'pos':'neg')+
-    kv('5 hari terakhir',sgn(d.etf.last5d,0)+' jt USD',d.etf.last5d>=0?'pos':'neg')
-    :kv('Arus ETF','tidak tersedia (khusus BTC / sumber gagal)');
+  $('etfPanel').innerHTML=d.etf?(()=>{
+    const funds=[...(d.etf.latest.funds||[])].sort((a,b)=>Math.abs(b.flow)-Math.abs(a.flow)).slice(0,4);
+    return `<div class="mut" style="text-align:right">data terakhir ${d.etf.latest.date} · harian, bukan live</div>
+    <div class="etfhead"><span class="big num ${cls(d.etf.latest.total)}">${d.etf.latest.total>=0?'+':'−'}$${idNum(Math.abs(d.etf.latest.total),1)} jt</span>
+    <span>inflow bersih hari terakhir</span>
+    <span class="num ${cls(d.etf.last5d)}" style="font-weight:800">5 hari: ${d.etf.last5d>=0?'+':'−'}$${idNum(Math.abs(d.etf.last5d),1)} jt</span></div>
+    ${funds.length?`<p class="paneldesc">Terbesar hari itu: ${funds.map(f=>`<b>${f.name}</b> <span class="num ${cls(f.flow)}">${sgn(f.flow,1).replace('.',',')} jt</span>`).join(' · ')}</p>`:''}`;
+  })():kv('Arus ETF','tidak tersedia (khusus BTC / sumber gagal)');
   if(d.etf?.days?.length){
-    const days=[...d.etf.days],max=Math.max(...days.map(x=>Math.abs(x.total)),1);
-    $('etfBars').innerHTML=days.map(x=>`<div class="etfrow"><span class="mut num">${x.date.replace(/, \d{4}$/,'')}</span>
-      <div class="bar"><i style="width:${Math.max(2,Math.abs(x.total)/max*100)}%;background:${x.total>=0?'linear-gradient(90deg,#00b389,#00e5a0)':'linear-gradient(90deg,#e0244e,#ff4d6d)'}"></i></div>
-      <b class="num ${x.total>=0?'pos':'neg'}">${sgn(x.total,0)} jt</b></div>`).join('');
+    const days=[...d.etf.days].reverse(),max=Math.max(...days.map(x=>Math.abs(x.total)),1);
+    $('etfBars').innerHTML=days.map(x=>{const w=Math.max(1.5,Math.abs(x.total)/max*50);
+      return `<div class="etfdiv"><span class="mut num">${x.date.replace(/, \d{4}$/,'')}</span>
+      <div class="axis"><div class="fill" style="${x.total>=0?`left:50%;width:${w}%;background:linear-gradient(90deg,#00b389,#00e5a0)`:`right:50%;width:${w}%;background:linear-gradient(90deg,#ff4d6d,#e0244e)`}"></div></div>
+      <b class="num ${cls(x.total)}" style="text-align:right">${sgn(x.total,1).replace('.',',')} jt</b></div>`;}).join('');
   }else $('etfBars').innerHTML='';
   $('macro').innerHTML=
     kv('Indeks dolar DXY',m.DXY?m.DXY.value.toFixed(1)+' ('+sgn(m.DXY.change5dPct)+'% 5 hari)':'tidak tersedia')+
@@ -700,26 +756,78 @@ function render(d){
     kv('Median antar-exchange',ex.fundingMedian==null?'tidak tersedia':(ex.fundingMedian*100).toFixed(4)+'%/8j · '+fv.length+' venue')+
     fv.map(r=>`<div class="heatrow"><span style="min-width:92px">${exCell(r.name)}</span><div class="bar"><i style="width:${Math.min(100,Math.abs(r.rate)*100*4000)}%;background:${r.rate>=0?'#f59e0b':'#00b7eb'}"></i></div><b class="num">${(r.rate*100).toFixed(4)}%</b></div>`).join('')+
     kv('dYdX (per jam)',ex.dydx?.funding==null?'tidak tersedia':(ex.dydx.funding*100).toFixed(4)+'%');
-  $('topsrc').innerHTML=
-    kv('Basis futures CME',ex.cmeBasis==null?'tidak tersedia':sgn(ex.cmeBasis)+'%')+
-    kv('Hashrate BTC',d.hashEH==null?'tidak tersedia':d.hashEH.toFixed(0)+' EH/s')+
-    kv('Fee mempool',d.fees?d.fees.fastest+' sat/vB (cepat)':'tidak tersedia')+
-    kv('Difficulty adjustment',ex.difficulty?.change==null?'tidak tersedia':sgn(ex.difficulty.change)+'% · progres '+(ex.difficulty.progress?.toFixed(0)??'—')+'%')+
-    kv('Lightning Network',ex.lightning?.capacityBtc==null?'tidak tersedia':ex.lightning.capacityBtc.toFixed(0)+' BTC · '+Number(ex.lightning.channels||0).toLocaleString('en-US')+' channel')+
-    kv('Spread / kedalaman ±1%',(d.book?.spreadPct==null?'—':d.book.spreadPct.toFixed(4)+'%')+' / imbalance '+(d.book?.imbalance==null?'—':(d.book.imbalance*100).toFixed(1)+'%'))+
-    kv('Realized vol 1 jam (tahunan)',ex.realizedVol==null?'tidak tersedia':ex.realizedVol.toFixed(0)+'%');
-  $('onchain').innerHTML=
-    kv('MVRV / NUPL',(d.mvrv==null?'—':d.mvrv.toFixed(2))+' / '+(d.mvrv?((1-1/d.mvrv).toFixed(2)):'—'))+
-    kv('Alamat aktif tren',ex.adrTrend==null?'tidak tersedia':sgn(ex.adrTrend)+'%')+
-    kv('Transaksi on-chain tren',ex.txTrend==null?'tidak tersedia':sgn(ex.txTrend)+'%')+
-    kv('Volume DEX 24j',ex.dexChange==null?'tidak tersedia':sgn(ex.dexChange,1)+'%')+
-    kv('Gas Ethereum',ex.gasGwei==null?'tidak tersedia':ex.gasGwei.toFixed(2)+' gwei')+
-    kv('TVL Lido (staking ETH)',fmtBig(ex.lidoTvl))+
-    kv('Stablecoin per chain teratas',(ex.stableTop||[]).map(x=>x.name+' '+fmtBig(x.usd)).join(' · ')||'tidak tersedia')+
-    kv('Trending CoinGecko',ex.trendRank?'#'+ex.trendRank:'tidak masuk trending')+
-    kv('Perhatian Wikipedia',ex.wikiTrend==null?'tidak tersedia':sgn(ex.wikiTrend,0)+'% pageviews')+
-    kv('Arus exchange on-chain','tidak tersedia (berbayar)')+
-    kv('Sentimen sosial','tidak tersedia (berbayar)');
+  const cme=ex.cmeDetail,skd=o?.skewDetail,ts=o?.termStructure||[];
+  const spreadOkx=d.book?.spreadBps?.OKX,spreadBin=d.book?.spreadBps?.Binance;
+  const maxSpread=Math.max(spreadOkx??0,spreadBin??0);
+  const liqRisk=!d.book?.spreadBps?'tidak tersedia':maxSpread<2?'rendah':maxSpread<5?'sedang':'tinggi';
+  const slipFmt=(v)=>v==null?'tidak tersedia':(v<0.0005?'0,000%':idNum(v,3)+'%');
+  $('topsrc').innerHTML=`<div class="statgrid">
+    ${stat('Basis CME BTC (tahunan)',cme?sgn(cme.basisAnn,1).replace('.',',')+'%':'tidak tersedia',
+      cme?`Bitcoin Futures, ${cme.expiryLabel} ${fmt(cme.futures,2)} vs spot ${fmt(cme.spot,2)} · expiry ±${cme.days} hari`:'sumber CME tidak tersedia',cls(cme?.basisAnn))}
+    ${stat('Skew IV opsi BTC',o?.skew==null?'tidak tersedia':sgn(o.skew,1).replace('.',',')+' poin',
+      skd?`put 10% OTM IV ${idNum(skd.putIv,1)} vs call ${idNum(skd.callIv,1)} · expiry ${skd.expiry}`:'detail skew tidak tersedia',cls(o?.skew))}
+    ${stat('Hashrate BTC',d.hashEH==null?'tidak tersedia':Math.round(d.hashEH)+' EH/s',
+      (ex.hashChange30d==null?'perubahan 30 hari tidak tersedia':sgn(ex.hashChange30d,1).replace('.',',')+'% / ±30 hari')+
+      ' · difficulty berikutnya est. '+(ex.difficulty?.change==null?'—':sgn(ex.difficulty.change,1).replace('.',',')+'%'),cls(ex.hashChange30d))}
+    ${stat('Fee & mempool BTC',d.fees?d.fees.fastest+' sat/vB':'tidak tersedia',
+      d.fees?`cepat ${d.fees.fastest} · 30m ${d.fees.halfHour} · 1j ${d.fees.hour} sat/vB`:'fee mempool tidak tersedia')}
+    ${stat('Risiko likuiditas',liqRisk,
+      `spread OKX ${spreadOkx==null?'—':idNum(spreadOkx,2)+' bps'} · Binance ${spreadBin==null?'—':idNum(spreadBin,2)+' bps'}`,
+      liqRisk==='rendah'?'pos':liqRisk==='tinggi'?'neg':'')}
+    ${stat('Kedalaman ±1% (bid vs ask)',
+      d.book?.depthBid1==null?'tidak tersedia':fmtRb(d.book.depthBid1)+' / '+fmtRb(d.book.depthAsk1),
+      'imbalance '+(d.book?.imbalance==null?'—':sgn(d.book.imbalance*100,1).replace('.',',')+'%')+' (OKX+Binance)',
+      cls(d.book?.imbalance))}
+    ${stat('Slippage estimasi order $100 rb',
+      d.book?.slip?'beli '+slipFmt(d.book.slip.buy100k):'tidak tersedia',
+      d.book?.slip?'jual '+slipFmt(d.book.slip.sell100k)+' dari harga terbaik (jalan order book OKX+Binance)':'order book tidak tersedia')}
+    ${stat('Slippage estimasi order $1jt',
+      d.book?.slip?'beli '+slipFmt(d.book.slip.buy1m):'tidak tersedia',
+      d.book?.slip?'jual '+slipFmt(d.book.slip.sell1m)+' dari harga terbaik (jalan order book OKX+Binance)':'order book tidak tersedia')}
+    </div>
+    ${ts.length?`<p class="paneldesc" style="color:var(--ink);font-weight:700">Term structure IV opsi BTC (at-the-money per tenor)
+      <span class="${cls(o.ivTermSlope)}">kemiringan ${o.ivTermSlope==null?'—':sgn(o.ivTermSlope,1).replace('.',',')+' poin'}${o.ivTermSlope!=null?(o.ivTermSlope<0?' (backwardation = stres dekat)':' (contango = normal)') :''}</span></p>
+      ${ts.map(t=>`<div class="termrow"><span class="mut num">±${t.days} hari</span>
+        <div class="bar"><i style="width:${Math.min(100,t.iv)}%"></i></div>
+        <b class="num" style="text-align:right">IV ${idNum(t.iv,1)}</b></div>`).join('')}`
+      :'<p class="mut">Term structure IV tidak tersedia.</p>'}
+    ${kv('Mempool backlog',ex.mempoolBacklog?.count==null?'tidak tersedia':Number(ex.mempoolBacklog.count).toLocaleString('en-US')+' tx · '+fmtRb(ex.mempoolBacklog.totalFeeUsd)+' total fee')}
+    ${kv('Difficulty adjustment',ex.difficulty?.change==null?'tidak tersedia':sgn(ex.difficulty.change)+'% · progres '+(ex.difficulty.progress?.toFixed(0)??'—')+'%')}
+    ${kv('Lightning Network',ex.lightning?.capacityBtc==null?'tidak tersedia':ex.lightning.capacityBtc.toFixed(0)+' BTC · '+Number(ex.lightning.channels||0).toLocaleString('en-US')+' channel')}
+    ${kv('Realized vol 1 jam (tahunan)',ex.realizedVol==null?'tidak tersedia':ex.realizedVol.toFixed(0)+'%')}
+    ${kv('Kurva yield AS 10T−3B',ex.yieldCurve==null?'tidak tersedia':sgn(ex.yieldCurve,0)+' bps')}`;
+  const dex=ex.dexDetail,gas=ex.gasDetail,lido=ex.lidoDetail;
+  $('onchain').innerHTML=`<div class="statgrid">
+    ${stat('MVRV BTC',d.mvrv==null?'tidak tersedia':idNum(d.mvrv,2),
+      `NUPL ${d.mvrv?idNum(1-1/d.mvrv,2):'—'}${ex.mvrvChange30d!=null?' · '+sgn(ex.mvrvChange30d,1).replace('.',',')+'% / 30 hari':''}${ex.mvrvDate?' · per '+ex.mvrvDate:''}`,
+      cls(d.mvrv==null?null:1.6-d.mvrv))}
+    ${stat('Volume DEX 24 jam',dex?.total24h==null?'tidak tersedia':fmtRb(dex.total24h),
+      dex?`${dex.change1d==null?'—':sgn(dex.change1d,1).replace('.',',')+'% vs kemarin'} · ${dex.change7d==null?'—':sgn(dex.change7d,1).replace('.',',')+'% vs 7 hari lalu'}`:'DefiLlama tidak tersedia',
+      cls(dex?.change1d))}
+    ${stat('Total TVL DeFi',ex.defiTvlDetail?fmtRb(ex.defiTvlDetail.tvl):'tidak tersedia',
+      ex.defiTvlDetail?`${sgn(ex.defiTvlDetail.change7d,1).replace('.',',')}% / 7 hari · ${sgn(ex.defiTvlDetail.change30d,1).replace('.',',')}% / 30 hari`:'DefiLlama tidak tersedia',
+      cls(ex.defiTvlDetail?.change7d))}
+    ${stat('Gas Ethereum (proksi)',gas?.average==null?'tidak tersedia':idNum(gas.average,2)+' gwei',
+      gas?`lambat ${gas.slow==null?'—':idNum(gas.slow,2)} · cepat ${gas.fast==null?'—':idNum(gas.fast,2)} gwei · utilisasi ${gas.utilization==null?'—':Math.round(gas.utilization)+'%'}`:'Blockscout tidak tersedia')}
+    ${stat('Staking ETH (TVL Lido) (proksi)',lido?fmtRb(lido.tvl):'tidak tersedia',
+      lido?`${lido.change7d==null?'—':sgn(lido.change7d,1).replace('.',',')+'% / 7 hari'} · ${lido.change30d==null?'—':sgn(lido.change30d,1).replace('.',',')+'% / 30 hari'}`:'DefiLlama tidak tersedia',
+      cls(lido?.change7d))}
+    ${stat('Trending pencarian CoinGecko',ex.trendRank?'#'+ex.trendRank:'tidak masuk trending',
+      (ex.trendingList||[]).join(' · ')||'CoinGecko tidak tersedia')}
+    </div>
+    <p class="paneldesc" style="color:var(--ink);font-weight:700">Suplai stablecoin USD per chain (dry powder per ekosistem)</p>
+    ${(ex.stableTop||[]).length?(()=>{const mx=Math.max(...ex.stableTop.map(x=>x.usd||0),1);
+      return ex.stableTop.map(x=>`<div class="stablerow"><span>${x.name}</span>
+        <div class="bar"><i style="width:${Math.round((x.usd||0)/mx*100)}%"></i></div>
+        <span class="num" style="text-align:right"><b>${fmtRb(x.usd)}</b> <span class="${cls(x.change7d)}">${x.change7d==null?'':sgn(x.change7d,1).replace('.',',')+'%/7h'}</span></span></div>`).join('');})()
+      :'<p class="mut">Suplai stablecoin per chain tidak tersedia.</p>'}
+    ${kv('Dominasi stablecoin',ex.stableDominance==null?'tidak tersedia':idNum(ex.stableDominance,1)+'% dari total market cap')}
+    ${kv('Alamat aktif tren',ex.adrTrend==null?'tidak tersedia':sgn(ex.adrTrend)+'%')}
+    ${kv('Transaksi on-chain tren',ex.txTrend==null?'tidak tersedia':sgn(ex.txTrend)+'%')}
+    ${kv('Perhatian Wikipedia',ex.wikiTrend==null?'tidak tersedia':sgn(ex.wikiTrend,0)+'% pageviews')}
+    ${kv('Arus exchange on-chain','tidak tersedia (berbayar)')}
+    ${kv('Sentimen sosial','tidak tersedia (berbayar)')}
+    <p class="mut">MVRV harian CoinMetrics (NUPL diturunkan dari MVRV; SOL memakai proksi BTC karena tidak ada di tier publik). DEX, TVL & stablecoin per chain dari DefiLlama (total ETH ter-stake resmi butuh API key); gas dari Blockscout; trending dari CoinGecko (perhatian publik, bukan sentimen; sentimen sosial berbayar tidak dipakai).</p>`;
   $('news').innerHTML=
     kv('Sentimen berita GDELT (tone)',ex.newsTone==null?'tidak tersedia':ex.newsTone.toFixed(2))+
     ((ex.headlines||[]).length?ex.headlines.map(a=>`<a class="newsitem" href="${a.url}" target="_blank" rel="noopener">${a.title}<small>${a.domain||''}</small></a>`).join('')
