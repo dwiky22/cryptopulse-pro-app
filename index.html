@@ -138,6 +138,12 @@ body.focus .below{display:none}
 @keyframes shim{to{background-position:-200% 0}}
 @media(max-width:680px){.stats,.acctiles{grid-template-columns:repeat(2,1fr)}.coins{grid-template-columns:1fr}.gaugebox{margin:0 auto}.grid2{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.liveStamp{float:right;font-size:11px;font-weight:800;color:var(--grn);letter-spacing:.04em}
+.whalerow{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:12px;margin:6px 0;background:var(--card2)}
+.wallgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.wallgrid{grid-template-columns:1fr}}
+.etfrow{display:grid;grid-template-columns:86px 1fr 92px;gap:10px;align-items:center;margin:5px 0}
+.evrow{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -211,7 +217,7 @@ body.focus .below{display:none}
     <label>Modal (USD)</label><input id="modal" type="number" value="1000" min="0">
     <label>Risiko per trade (%)</label><input id="risk" type="number" value="1" min="0" step="0.1">
   </section>
-  <section class="card"><h2>Skor tren kuat vs sideways</h2><div id="regimeScores">—</div>
+  <section class="card"><h2>Pembobotan tren vs sideways/range</h2><div id="regimeScores">—</div>
     <h2 style="margin-top:16px">Deteksi anomali</h2><div id="anomaly">—</div></section>
 </div>
 
@@ -230,13 +236,24 @@ body.focus .below{display:none}
   <section class="card"><h2>Heatmap likuidasi &amp; level magnet (estimasi model)</h2><div id="magnet">—</div>
   <p class="mut">Estimasi dari open interest × rasio long/short, bukan data heatmap berbayar.</p></section>
 </div>
+<div class="grid2">
+  <section class="card"><h2>Whale trade &amp; trade besar terakhir</h2><div id="whale">—</div></section>
+  <section class="card"><h2>Rasio taker buy/sell per exchange</h2><div id="takerVenues">—</div>
+  <p class="mut">Dari sampel trade publik terakhir tiap venue; jendela sampel berbeda-beda, ditampilkan apa adanya.</p></section>
+</div>
 <div class="grid">
-  <section class="card"><h2>Whale trade &amp; taker</h2><div id="whale">—</div></section>
-  <section class="card"><h2>Open interest per venue</h2><div id="oiVenues">—</div></section>
+  <section class="card"><h2>Wall order book terbesar (Binance)</h2><div id="walls">—</div>
+  <p class="mut">Wall bisa ditarik kapan saja oleh pemiliknya, jadi ini petunjuk likuiditas, bukan tembok pasti.</p></section>
+  <section class="card"><h2>Open interest per exchange</h2><div id="oiVenues">—</div></section>
   <section class="card"><h2>Korelasi Nasdaq &amp; emas</h2><div id="corr">—</div><canvas id="corrChart" width="640" height="380"></canvas></section>
 </div>
 <div class="grid">
-  <section class="card"><h2><img class="hlogo" src="assets/logos/deribit.png" alt="Deribit">Opsi Deribit, ETF &amp; makro</h2><div id="macro">—</div><div id="etfBars"></div></section>
+  <section class="card"><h2><img class="hlogo" src="assets/logos/deribit.png" alt="Deribit">Opsi Deribit</h2><div id="optionsPanel">—</div></section>
+  <section class="card"><h2>Arus ETF spot BTC (AS)</h2><div id="etfPanel">—</div><div id="etfBars"></div>
+  <p class="mut">Data harian setelah pasar AS tutup, bukan live detik. Inflow = institusi membeli BTC spot.</p></section>
+  <section class="card"><h2>Makro &amp; kalender event USD</h2><div id="macro">—</div><div id="calEvents"></div></section>
+</div>
+<div class="grid2">
   <section class="card"><h2>Funding rate per exchange</h2><div id="fundingVenues">—</div></section>
   <section class="card"><h2>Sumber top: CME, skew opsi, on-chain &amp; likuiditas</h2><div id="topsrc">—</div></section>
 </div>
@@ -281,7 +298,7 @@ const $=(id)=>document.getElementById(id);
 let coin='BTC',last=null,alertOn=false,prevStrong=null,planHorizon='1j',histHorizon=60,countdown=15;
 const NAMES={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana'};
 const LOGO={BTC:'assets/logos/btc.png',ETH:'assets/logos/eth.png',SOL:'assets/logos/sol.png'};
-const EXLOGO={Binance:'binance',OKX:'okx',Coinbase:'coinbase',Kraken:'kraken',Bitstamp:'bitstamp',Gemini:'gemini',Bitfinex:'bitfinex',KuCoin:'kucoin',Gate:'gate',MEXC:'mexc',HTX:'htx',Bitget:'bitget',BingX:'bingx',Deribit:'deribit','Crypto.com':'cryptocom',LBank:'lbank',dYdX:'dydx'};
+const EXLOGO={Binance:'binance',OKX:'okx',Coinbase:'coinbase',Kraken:'kraken',Bitstamp:'bitstamp',Gemini:'gemini',Bitfinex:'bitfinex',KuCoin:'kucoin',Gate:'gate','Gate.io':'gate',MEXC:'mexc',HTX:'htx',Bitget:'bitget',BingX:'bingx',Deribit:'deribit','Crypto.com':'cryptocom',LBank:'lbank',dYdX:'dydx'};
 const BRAND=[['OKX','okx'],['Binance','binance'],['Coinbase','coinbase'],['Deribit','deribit'],['CoinGecko','coingecko'],['DefiLlama','defillama'],['Fear','alternative'],['ETF','bitbo'],['DXY','yahoo'],['VIX','yahoo'],['Nasdaq','yahoo'],['Yield','yahoo'],['CME','yahoo'],['S&P','yahoo'],['Minyak','yahoo'],['Tembaga','yahoo'],['USD/JPY','yahoo'],['mempool','mempool'],['hashrate','mempool'],['difficulty','mempool'],['MVRV','coinmetrics'],['NUPL','coinmetrics'],['on-chain','coinmetrics'],['DEX','defillama'],['stablecoin','defillama'],['berita','gdelt'],['GDELT','gdelt'],['dYdX','dydx'],['Kraken','kraken'],['KuCoin','kucoin'],['Bitget','bitget'],['Gate','gate'],['MEXC','mexc'],['HTX','htx'],['BingX','bingx']];
 const brandImg=(label)=>{const hit=BRAND.find(([k])=>String(label).includes(k));return hit?`<img class="srclogo" src="assets/logos/${hit[1]}.png" alt="" onerror="this.remove()">`:'';};
 const exCell=(name)=>`<span class="excell"><img class="exlogo" src="assets/logos/${EXLOGO[name]||'coingecko'}.png" alt="${name}" onerror="this.remove()">${name}</span>`;
@@ -536,6 +553,7 @@ function render(d){
   $('scoreDir').textContent=d.directionRef||d.direction;
   countdown=15;
   $('updated').textContent='LIVE · Update '+new Date(d.updatedAt).toLocaleTimeString('id-ID')+' · otomatis tiap 15 detik';
+  document.querySelectorAll('section.card h2').forEach(h=>{let st=h.querySelector('.liveStamp');if(!st){st=document.createElement('span');st.className='liveStamp';h.appendChild(st);}st.textContent='● LIVE '+new Date(d.updatedAt).toLocaleTimeString('id-ID');});
   $('atrText').textContent=d.atrPct==null?'ATR tidak tersedia.':
     `ATR 15m ${d.atrPct.toFixed(2).replace('.',',')}% per candle. Rezim dua jendela: efficiency 8 jam ${rd?.eff8h==null?'—':Math.round(rd.eff8h)+'%'} dan 2 jam ${rd?.eff2h==null?'—':Math.round(rd.eff2h)+'%'}. ${rd?.key==='sideways'?'Sideways: kontrarian diperkuat, momentum diredam.':rd?.key==='tren'?'Tren: momentum/EMA diperkuat, kontrarian diredam.':'Transisi: bobot standar, rebound melawan tren tidak diperkuat.'}`;
   $('summary').textContent=d.summaryRef||d.summary;
@@ -607,18 +625,39 @@ function render(d){
     return kv('Magnet atas (+3,5%)',fmt(ex.magnet.up,0)+' · est. '+fmtBig(ex.magnet.upUsd),'pos')+
       kv('Magnet bawah (−3,5%)',fmt(ex.magnet.down,0)+' · est. '+fmtBig(ex.magnet.downUsd),'neg')+rows.join('');
   })():'tidak tersedia';
-  $('whale').innerHTML=
-    kv('Whale ≥$50rb (aggTrades Binance)',whale?whale.count+' trade':'tidak tersedia')+
-    (whale?`<div class="bar2"><i style="width:${whale.buyUsd+whale.sellUsd?whale.buyUsd/(whale.buyUsd+whale.sellUsd)*100:50}%;background:#00b389"></i><i style="flex:1;background:#e0244e"></i></div>`+
-      kv('Whale buy / sell',fmtBig(whale.buyUsd)+' / '+fmtBig(whale.sellUsd))+
-      (whale.largest?kv('Terbesar',fmtBig(whale.largest.usd)+' ('+(whale.largest.sell?'sell':'buy')+' @ '+fmt(whale.largest.price,0)+')'):''):'')+
-    kv('Arus trade agresif',ex.aggBuy==null?'tidak tersedia':(ex.aggBuy*100).toFixed(1)+'% buy')+
-    kv('Taker median venue',(d.components.find(c=>c.key==='takermedian')?.detail)||'tidak tersedia');
+  const wlist=(whale?.trades?.length?whale.trades:whale?.recentBig)||[];
+  $('whale').innerHTML=whale?
+    kv('Whale ≥$50rb di sampel Binance',whale.count+' trade'+(whale.windowMins?' · jendela ±'+whale.windowMins.toFixed(1)+' menit':''))+
+    `<div class="bar2"><i style="width:${whale.buyUsd+whale.sellUsd?whale.buyUsd/(whale.buyUsd+whale.sellUsd)*100:50}%;background:#00b389"></i><i style="flex:1;background:#e0244e"></i></div>`+
+    kv('Whale buy / sell',fmtBig(whale.buyUsd)+' / '+fmtBig(whale.sellUsd))+
+    (wlist.length?wlist.map(t=>`<div class="whalerow"><span class="${t.sell?'neg':'pos'}"><b>${t.sell?'▼ Sell':'▲ Buy'}</b></span><b class="num">${fmtBig(t.usd)}</b><span class="mut num">@ ${fmt(t.price,0)}${t.at?' · '+new Date(t.at).toLocaleTimeString('id-ID'):''}</span></div>`).join('')
+      :'<p class="mut">Belum ada trade besar di sampel terakhir.</p>')+
+    kv('Arus trade agresif (semua aggTrades)',ex.aggBuy==null?'tidak tersedia':(ex.aggBuy*100).toFixed(1)+'% buy')
+    :'tidak tersedia';
+  const trows=ex.takerRows||[];
+  $('takerVenues').innerHTML=trows.length?trows.map(r=>{
+    const ratio=r.sell>0?r.buy/r.sell:null,share=r.buy+r.sell>0?r.buy/(r.buy+r.sell)*100:50;
+    return `<div class="heatrow"><span style="min-width:118px">${exCell(r.name.split(' ')[0])} ${r.name.split(' ').slice(1).join(' ')}</span>
+      <div class="bar2" style="flex:1;margin:0"><i style="width:${share}%;background:#00b389"></i><i style="flex:1;background:#e0244e"></i></div>
+      <b class="num ${ratio>=1?'pos':'neg'}">rasio ${ratio==null?'—':ratio.toFixed(2)}</b></div>
+      <div class="mut num" style="margin:-2px 0 8px">buy ${fmtBig(r.buy)} / sell ${fmtBig(r.sell)} · ${r.count} trade terakhir</div>`;
+  }).join(''):'tidak tersedia';
+  const bw=d.book?.bidWalls||[],aw=d.book?.askWalls||[];
+  const wallRows=(rows,clsName)=>rows.length?rows.map(w=>`<div class="heatrow"><span class="num" style="min-width:96px">${fmt(w.price,0)}</span><div class="bar"><i style="width:${Math.round(w.usd/Math.max(...rows.map(x=>x.usd))*100)}%;background:${clsName==='pos'?'#00b389':'#e0244e'}"></i></div><b class="num">${fmtBig(w.usd)}</b></div>`).join(''):'tidak tersedia';
+  $('walls').innerHTML=
+    kv('Bid ±1% vs ask ±1%',(d.book?.bidUsd1==null?'—':fmtBig(d.book.bidUsd1))+' vs '+(d.book?.askUsd1==null?'—':fmtBig(d.book.askUsd1))+' · imbalance '+(d.book?.imbalance==null?'—':(d.book.imbalance*100).toFixed(1)+'%'))+
+    `<div class="wallgrid"><div><div class="mut pos"><b>Bid wall (penahan turun)</b></div>${wallRows(bw,'pos')}</div>
+    <div><div class="mut neg"><b>Ask wall (penahan naik)</b></div>${wallRows(aw,'neg')}</div></div>`;
+  const oiTop=ex.derivTop||[],oiMax=Math.max(...oiTop.map(t=>t.oi||0),1);
   $('oiVenues').innerHTML=
-    kv('OKX',fmtBig(d.oiUsd))+kv('dYdX',ex.dydx?.oi!=null?Number(ex.dydx.oi).toLocaleString('en-US',{maximumFractionDigits:0})+' '+d.coin:'tidak tersedia')+
-    kv('Total derivatif (CoinGecko)',fmtBig(ex.derivOi))+
-    (ex.derivTop||[]).map(t=>kv(t.market,'OI '+fmtBig(t.oi)+' · funding '+(t.funding==null?'—':t.funding.toFixed(4)+'%'))).join('')+
-    '<p class="mut">Binance/Bybit futures terblokir wilayah dari server publik: tampil tidak tersedia, tidak dikarang.</p>';
+    kv('Total open interest derivatif (CoinGecko)',fmtBig(ex.derivOi))+
+    kv('OKX langsung',fmtBig(d.oiUsd)+(ex.oiChange!=null?' · '+sgn(ex.oiChange)+'% 24j':''))+
+    oiTop.map(t=>`<div class="heatrow"><span style="min-width:150px">${exCell(t.market.split(' ')[0])} ${t.market}</span>
+      <div class="bar"><i style="width:${Math.round((t.oi||0)/oiMax*100)}%;background:linear-gradient(90deg,#8b5cff,#00b7eb)"></i></div>
+      <b class="num">${fmtBig(t.oi)}${ex.derivOi?' · '+((t.oi||0)/ex.derivOi*100).toFixed(1)+'%':''}</b></div>
+      <div class="mut num" style="margin:-2px 0 8px">funding ${t.funding==null?'—':t.funding.toFixed(4)+'%'}${t.basis!=null?' · basis '+sgn(t.basis,3)+'%':''}</div>`).join('')+
+    kv('dYdX OI',ex.dydx?.oi!=null?Number(ex.dydx.oi).toLocaleString('en-US',{maximumFractionDigits:0})+' '+d.coin:'tidak tersedia')+
+    '<p class="mut">Binance/Bybit futures langsung terblokir wilayah dari server publik; angka per venue di atas dari agregator CoinGecko.</p>';
   $('corr').innerHTML=
     kv('Korelasi Nasdaq 30 hari',ex.corrNasdaq==null?'tidak tersedia':ex.corrNasdaq.toFixed(2))+
     kv('Korelasi emas 30 hari',ex.corrGold==null?'tidak tersedia':ex.corrGold.toFixed(2))+
@@ -626,23 +665,36 @@ function render(d){
     kv('Emas 5 hari',d.macro?.Emas?sgn(d.macro.Emas.change5dPct)+'%':'tidak tersedia')+
     '<p class="mut"><span style="color:#00b7eb">■</span> BTC <span style="color:#8b5cff">■</span> Nasdaq <span style="color:#d97706">■</span> Emas (ternormalisasi 30 hari)</p>';
   const o=d.options,m=d.macro||{};
-  $('macro').innerHTML=
-    kv('DVOL Deribit',o?.dvol==null?'tidak tersedia':o.dvol.toFixed(1))+
-    kv('Put/Call OI / volume',(o?.putCallOi==null?'—':o.putCallOi.toFixed(2))+' / '+(o?.putCallVol==null?'—':o.putCallVol.toFixed(2)))+
-    kv('Max pain',o?.maxPain?fmt(o.maxPain,0)+' ('+o.expiry+')':'tidak tersedia')+
-    kv('Call wall / put wall',(o?.callWall?fmt(o.callWall,0):'—')+' / '+(o?.putWall?fmt(o.putWall,0):'—'))+
-    kv('Skew / IV term',(o?.skew==null?'—':o.skew.toFixed(1))+' / '+(o?.ivTermSlope==null?'—':o.ivTermSlope.toFixed(1)))+
-    kv('Arus ETF BTC terakhir',d.etf?sgn(d.etf.latest.total,0)+' jt USD ('+d.etf.latest.date+')':'tidak tersedia')+
-    kv('Arus ETF BTC 5 hari',d.etf?sgn(d.etf.last5d,0)+' jt USD':'tidak tersedia (khusus BTC)')+
-    kv('DXY',m.DXY?m.DXY.value.toFixed(1)+' ('+sgn(m.DXY.change5dPct)+'% 5h)':'tidak tersedia')+
-    kv('Yield 10Y / 5Y',(m.Yield10Y?m.Yield10Y.value.toFixed(2)+'%':'—')+' / '+(m.Yield5Y?m.Yield5Y.value.toFixed(2)+'%':'—'))+
-    kv('VIX / S&P 500',(m.VIX?m.VIX.value.toFixed(1):'—')+' / '+(m.SPX?sgn(m.SPX.change5dPct)+'% 5h':'—'))+
-    kv('Event makro USD terdekat',ex.calGate?(ex.calGate.title?ex.calGate.title+' · '+Math.max(0,ex.calGate.hours).toFixed(1)+' jam lagi':'tidak ada berdampak tinggi terdekat'):'tidak tersedia');
+  $('optionsPanel').innerHTML=
+    kv('Put/Call open interest',o?.putCallOi==null?'tidak tersedia':o.putCallOi.toFixed(2))+
+    kv('Put/Call volume hari ini',o?.putCallVol==null?'tidak tersedia':o.putCallVol.toFixed(2))+
+    kv('Max pain',o?.maxPain?fmt(o.maxPain,0)+' ('+(o.expiry||'')+')':'tidak tersedia')+
+    kv('Put wall (penahan turun)',o?.putWall?fmt(o.putWall,0):'tidak tersedia','pos')+
+    kv('Call wall (penahan naik)',o?.callWall?fmt(o.callWall,0):'tidak tersedia','neg')+
+    kv('DVOL (volatilitas tersirat)',o?.dvol==null?'tidak tersedia':o.dvol.toFixed(1))+
+    kv('Skew IV / term structure',(o?.skew==null?'—':sgn(o.skew,1)+' poin')+' / '+(o?.ivTermSlope==null?'—':sgn(o.ivTermSlope,1)+' poin'))+
+    '<p class="mut">Put/call di atas 1 berarti posisi perlindungan turun lebih besar dari posisi naik. Harga sering tertarik ke max pain menjelang expiry bila jaraknya dekat.</p>';
+  $('etfPanel').innerHTML=d.etf?
+    kv('Inflow bersih hari terakhir',sgn(d.etf.latest.total,0)+' jt USD ('+d.etf.latest.date+')',d.etf.latest.total>=0?'pos':'neg')+
+    kv('5 hari terakhir',sgn(d.etf.last5d,0)+' jt USD',d.etf.last5d>=0?'pos':'neg')
+    :kv('Arus ETF','tidak tersedia (khusus BTC / sumber gagal)');
   if(d.etf?.days?.length){
-    const days=[...d.etf.days].reverse(),max=Math.max(...days.map(x=>Math.abs(x.total)),1);
-    $('etfBars').innerHTML='<div class="mut">Arus ETF BTC harian (jt USD, 10 hari)</div><div class="etfbars">'+
-      days.map(x=>`<div title="${x.date}: ${sgn(x.total,0)}"><i style="height:${Math.max(3,Math.abs(x.total)/max*100)}%;background:${x.total>=0?'linear-gradient(180deg,#00e5a0,#00b389)':'linear-gradient(180deg,#ff4d6d,#e0244e)'}"></i></div>`).join('')+'</div>';
+    const days=[...d.etf.days],max=Math.max(...days.map(x=>Math.abs(x.total)),1);
+    $('etfBars').innerHTML=days.map(x=>`<div class="etfrow"><span class="mut num">${x.date.replace(/, \d{4}$/,'')}</span>
+      <div class="bar"><i style="width:${Math.max(2,Math.abs(x.total)/max*100)}%;background:${x.total>=0?'linear-gradient(90deg,#00b389,#00e5a0)':'linear-gradient(90deg,#e0244e,#ff4d6d)'}"></i></div>
+      <b class="num ${x.total>=0?'pos':'neg'}">${sgn(x.total,0)} jt</b></div>`).join('');
   }else $('etfBars').innerHTML='';
+  $('macro').innerHTML=
+    kv('Indeks dolar DXY',m.DXY?m.DXY.value.toFixed(1)+' ('+sgn(m.DXY.change5dPct)+'% 5 hari)':'tidak tersedia')+
+    kv('Yield obligasi AS 10 tahun',m.Yield10Y?m.Yield10Y.value.toFixed(2)+'%':'tidak tersedia')+
+    kv('VIX (ketakutan saham AS)',m.VIX?m.VIX.value.toFixed(1)+' ('+sgn(m.VIX.change5dPct)+'% 5 hari)':'tidak tersedia')+
+    kv('S&P 500 5 hari',m.SPX?sgn(m.SPX.change5dPct)+'%':'tidak tersedia')+
+    kv('Risiko event USD',ex.calGate?(ex.calGate.hours!=null&&ex.calGate.hours<6?'TINGGI — event berdampak tinggi <6 jam':'rendah'):'tidak tersedia');
+  const evs=ex.calendarEvents;
+  $('calEvents').innerHTML=evs==null?'<p class="mut">Kalender event tidak tersedia dari sumber saat ini.</p>'
+    :evs.length?evs.map(e=>`<div class="evrow"><span><b>${e.title}</b><br><span class="mut">${new Date(e.at).toLocaleString('id-ID',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${e.forecast?' · forecast '+e.forecast:''}${e.previous?' · sebelumnya '+e.previous:''}</span></span>
+      <span class="badge ${e.impact==='High'?'neg':'weak'}">${e.impact==='High'?'Tinggi':'Sedang'}</span></div>`).join('')
+    :'<p class="mut">Tidak ada event USD berdampak sedang/tinggi tersisa di kalender minggu ini.</p>';
   const fv=ex.fundingVenueRows||[];
   $('fundingVenues').innerHTML=
     kv('Median antar-exchange',ex.fundingMedian==null?'tidak tersedia':(ex.fundingMedian*100).toFixed(4)+'%/8j · '+fv.length+' venue')+
@@ -689,7 +741,8 @@ function render(d){
       <div class="tile" style="${d.regimeScores.active==='tren'?'outline:2px solid var(--vio)':''}"><span>${d.regimeScores.active==='tren'?'REZIM AKTIF':'SKENARIO PEMBANDING'}</span><b class="num ${cls(d.regimeScores.tren)}">${sgn(d.regimeScores.tren,0)}</b><span>pembobotan tren</span>${scoreBar(d.regimeScores.tren)}</div>
       <div class="tile" style="${d.regimeScores.active==='sideways'?'outline:2px solid var(--vio)':''}"><span>${d.regimeScores.active==='sideways'?'REZIM AKTIF':'SKENARIO PEMBANDING'}</span><b class="num ${cls(d.regimeScores.sideways)}">${sgn(d.regimeScores.sideways,0)}</b><span>pembobotan sideways</span>${scoreBar(d.regimeScores.sideways)}</div>
     </div>
-    <p class="mut">Tren: momentum/EMA ×1,35, kontrarian ×0,55. Sideways: support/resistance + RSI ×1,5, kontrarian ×1,3, momentum ×0,65. Rezim dari efficiency 8 jam + 2 jam; akurasi 15 menit per rezim tercatat di panel akurasi.</p>`
+    <p class="mut">Tren: momentum/EMA ×1,35, kontrarian ×0,55. Sideways: support/resistance + RSI ×1,5, kontrarian ×1,3, momentum ×0,65. Kesepakatan sumber ${d.agreement??'—'}% · konflik ${d.conflict??'—'}%. Rezim dari efficiency 8 jam + 2 jam.</p>
+    ${['tren','sideways','transisi'].map(rg=>{const sub=loadRows(d.coin).filter(r=>r.regime===rg);const a=nonOverlap(sub,15,r=>r.h?.['15m']);return kv('Akurasi 15m saat '+rg,a.samples?a.acc.toFixed(0)+'% ('+a.hits+'/'+a.samples+' sampel)':'belum ada sampel');}).join('')}`
     :'tidak tersedia';
   $('anomaly').innerHTML=d.anomaly?`<div class="${d.anomaly.active?'warnstrip':''}">${d.anomaly.active?'⚠ ':'✓ '}${d.anomaly.detail}</div>`:'tidak tersedia';
   renderAccuracyPanel(d);renderHistory(d);renderBacktest(d,bt);
@@ -819,7 +872,7 @@ $('alertBtn').addEventListener('click',async()=>{
 $('shareBtn').addEventListener('click',async()=>{
   if(!last)return;
   const a15=accuracyFor(last.coin,15);
-  const text=`CryptoPulse Pro ${last.coin} ${fmt(last.price)} · skor 15m ${sgn(last.scoreRef,0)} (${last.directionRef}) · ${last.regime} · akurasi tercatat 15m ${a15.samples?a15.acc.toFixed(0)+'% ('+a15.hits+'/'+a15.samples+' non-tumpang tindih)':'belum ada sampel'} · sumber ${last.sourcesOk}/${last.sourcesTotal}. Bukan jaminan arah. https://cryptopulse-pro-app.vercel.app`;
+  const text=`CryptoPulse Pro ${last.coin} ${fmt(last.price)} · skor 15m ${sgn(last.scoreRef,0)} (${last.directionRef}) · ${last.regime} · akurasi tercatat 15m ${a15.samples?a15.acc.toFixed(0)+'% ('+a15.hits+'/'+a15.samples+' non-tumpang tindih)':'belum ada sampel'} · sumber ${last.sourcesOk}/${last.sourcesTotal}. Bukan jaminan arah. https://cryptopulse-pro.vercel.app`;
   try{await navigator.clipboard.writeText(text);$('shareBtn').textContent='✓ Tersalin';}
   catch(e){$('shareBtn').textContent='Gagal menyalin';}
   setTimeout(()=>$('shareBtn').textContent='⧉ Salin sinyal',1800);
