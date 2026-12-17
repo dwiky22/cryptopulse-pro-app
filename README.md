@@ -52,3 +52,15 @@ Tidak ada riwayat yang dikarang di kedua mode.
 node test.mjs          # uji agregasi live BTC + handler ETH
 npx vercel dev         # jalankan seperti di Vercel
 ```
+
+## Kalibrasi akurasi (sinkron Space CryptoPulse Pro)
+
+- Akurasi non-tumpang tindih per horizon tampil di hero; horizon <50% (≥10 sampel) ditandai jangan entry.
+- Ambang arah ±20 untuk horizon ≤15 menit (pita 10–19 netral lemah).
+- Komponen lambat (berita, funding, makro, ETF) diredam ×0,25 di ≤15 menit, penuh di ≥3 jam.
+- Komponen lemah tercatat (magnet likuidasi, premium Coinbase, fee mempool, momentum) ×0,7; tren EMA ×1,25.
+- Rezim dua jendela efficiency 8 jam + 2 jam; kontrarian hanya diperkuat saat sideways.
+- Bobot per sumber dari backtest catatan browser pengunjung (sebagian ≥10 sampel, penuh ≥20, batas 0,55×–1,45×),
+  dikirim sebagai parameter `w` ke `/api/signal` dan dibatasi ulang di server. Tanpa sampel cukup, bobot tidak diubah.
+- Catatan sinyal tiap ±5 menit, retensi 30 hari, di localStorage per pengunjung (publik mulai dari nol).
+- 75 komponen skor + 17 harga exchange = 92 sumber terdaftar; yang gagal tampil "tidak tersedia".
