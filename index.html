@@ -237,7 +237,7 @@ body.focus .below{display:none}
 
 <div class="below">
 <section class="card"><h2>Arah per horizon waktu</h2><div class="tiles" id="horizons"></div>
-<p class="mut">Horizon detik sangat berisik. Keyakinan dikalibrasi akurasi tercatat browser ini; horizon berakurasi &lt;50% ditandai jangan entry.</p></section>
+<p class="mut">Horizon detik sangat berisik. Keyakinan dikalibrasi akurasi tercatat browser ini; horizon berakurasi ≤50% atau sampel &lt;10 ditandai jangan entry.</p></section>
 
 <div class="grid2">
   <section class="card"><h2>Rencana trade otomatis</h2>
@@ -345,13 +345,13 @@ const stat=(lab,big,det,c='')=>`<div class="stat"><div class="lab">${lab}</div><
 const kv=(k,v,c='')=>`<div class="kv"><span>${k}</span><b class="num ${c}">${v}</b></div>`;
 const scoreBar=(score)=>{if(score==null)return '<div class="scorebar"></div>';const w=Math.min(50,Math.abs(score)/2);
   return `<div class="scorebar"><i style="left:${score>=0?50:50-w}%;width:${w}%;background:${score>=0?'linear-gradient(90deg,#00b389,#00e5a0)':'linear-gradient(90deg,#ff4d6d,#e0244e)'}"></i></div>`;};
-const accColor=(acc,samples)=>samples<5?'var(--mut)':acc<50?'var(--red)':acc<55?'var(--amber)':'var(--grn)';
+const accColor=(acc,samples)=>samples<10?'var(--mut)':acc<=50?'var(--red)':acc<55?'var(--amber)':'var(--grn)';
 
 /* ===== Mesin akurasi tercatat (non-tumpang tindih) + bobot per sumber =====
    Catatan per koin di localStorage pengunjung: {at,price,score,h:{key:skor},c:{kunciSumber:skor},regime}
    Sampel akurasi horizon H: pilih catatan berurutan dengan jarak >= H, nilai dari harga
    catatan pertama pada/ setelah at+H. Hanya skor berarah (|skor|>=ambang) yang dihitung. */
-const HKEYS={'5m':5,'15m':15,'30m':30,'1j':60,'3j':180,'6j':360};
+const HKEYS={'5m':5,'15m':15,'30m':30,'1j':60,'2j':120,'3j':180,'6j':360,'12j':720,'24j':1440};
 function loadRows(c){
   try{
     let rows=JSON.parse(localStorage.getItem('cryptopulse-history-'+c)||'[]');
@@ -360,7 +360,13 @@ function loadRows(c){
     return rows.filter(r=>r.at>cutoff&&r.price).sort((a,b)=>a.at-b.at);
   }catch(e){return [];}
 }
-function saveRows(c,rows){try{localStorage.setItem('cryptopulse-history-'+c,JSON.stringify(rows.slice(-1500)));}catch(e){}}
+function saveRows(c,rows){try{
+  // Retensi 30 hari: baris lama >3 hari dibuang skor per-sumbernya (c) agar muat,
+  // skor horizon (h) tetap disimpan supaya akurasi 12j/24j bisa matang >=10 sampel.
+  const slimBefore=Date.now()-3*864e5;
+  const kept=rows.slice(-9000).map(r=>r.at<slimBefore&&r.c?{at:r.at,price:r.price,score:r.score,h:r.h,c:{},regime:r.regime}:r);
+  localStorage.setItem('cryptopulse-history-'+c,JSON.stringify(kept));
+}catch(e){}}
 function priceAfter(rows,at){
   for(const r of rows){if(r.at>=at)return r.price;}
   return null;
@@ -373,8 +379,10 @@ function nonOverlap(rows,mins,getScore){
     if(score==null||Math.abs(score)<thr)continue;
     if(r.at<lastPick+mins*60000)continue;
     if(r.at+mins*60000>now)continue;
-    const exit=priceAfter(rows,r.at+mins*60000);
-    if(exit==null||exit===r.price)continue;
+    const exitRow=rows.find(x=>x.at>=r.at+mins*60000);
+    if(!exitRow||exitRow.price===r.price)continue;
+    if(mins>=720&&exitRow.at>r.at+mins*60000+3600000)continue;
+    const exit=exitRow.price;
     lastPick=r.at;picked.push(r.at);
     const correct=Math.sign(score)===Math.sign(exit-r.price);
     samples++;if(correct)hits++;
@@ -412,8 +420,8 @@ function weightsQuery(c){
   return parts.length?'&w='+encodeURIComponent(parts.join(',')):'';
 }
 function accVerdict(acc,samples){
-  if(samples<5||acc==null)return ['belum terbukti','var(--mut)'];
-  if(acc<50)return ['⛔ jangan entry horizon ini','var(--red)'];
+  if(samples<10||acc==null)return ['⛔ belum terbukti (<10 sampel) — jangan entry','var(--mut)'];
+  if(acc<=50)return ['⛔ jangan entry horizon ini','var(--red)'];
   if(acc<55)return ['⚠ tanda awal, belum meyakinkan','var(--amber)'];
   return ['di atas lempar koin','var(--grn)'];
 }
@@ -506,8 +514,8 @@ function renderPlan(d){
     return `<button type="button" data-plan="${k}" class="${k===planHorizon?'on':''}">${h?h.label:k} ${h&&h.score!=null?sgn(h.score,0):''}</button>`;}).join('');
   if(score==null||!price){$('plan').innerHTML='tidak tersedia';return;}
   const mins=hz.mins||60,thr=hz.threshold||25;
-  const acc=mins>=5&&mins<=360?accuracyFor(d.coin,mins):null;
-  const accBlock=acc&&acc.samples>=10&&acc.acc!=null&&acc.acc<50;
+  const acc=mins>=5?accuracyFor(d.coin,mins):null;
+  const accBlock=!acc||acc.samples<10||acc.acc==null||acc.acc<=50;
   const long=score>=0,dir=long?1:-1,entry=price;
   const sl=long?Math.min(price-1.2*atr,d.support&&d.support<price?d.support:price-1.2*atr)
                :Math.max(price+1.2*atr,d.resistance&&d.resistance>price?d.resistance:price+1.2*atr);
@@ -516,7 +524,7 @@ function renderPlan(d){
   const qty=riskDist>0?modal*riskPct/100/riskDist:0;
   const blockers=[];
   if(weak)blockers.push(`skor ${sgn(score,0)} di bawah ambang ±${thr}`);
-  if(accBlock)blockers.push(`akurasi tercatat horizon ini ${acc.acc.toFixed(0)}% (${acc.hits}/${acc.samples}) di bawah 50%`);
+  if(accBlock)blockers.push(acc&&acc.samples>=10?`akurasi tercatat horizon ini ${acc.acc.toFixed(0)}% (${acc.hits}/${acc.samples}) ≤50%`:'akurasi horizon ini belum terbukti (<10 sampel)');
   if(d.anomaly?.active)blockers.push('anomali lonjakan tanpa volume aktif');
   if(d.extra?.calGate?.hours!=null&&d.extra.calGate.hours<6)blockers.push('event makro berdampak tinggi <6 jam');
   const verdict=blockers.length?['v-no','⛔ Jangan entry — '+blockers[0]]
@@ -598,7 +606,7 @@ function render(d){
   renderAccStrip(d);
   const a15=accuracyFor(d.coin,15);
   $('warnStrip').innerHTML=
-    (a15.samples>=10&&a15.acc!=null&&a15.acc<50?`<div class="dangerstrip">⛔ Akurasi tercatat 15 menit ${a15.acc.toFixed(0)}% (${a15.hits}/${a15.samples} sampel non-tumpang tindih) di bawah lempar koin — jangan entry memakai skor horizon ini.</div>`:'')+
+    (a15.samples>=10&&a15.acc!=null&&a15.acc<=50?`<div class="dangerstrip">⛔ Akurasi tercatat 15 menit ${a15.acc.toFixed(0)}% (${a15.hits}/${a15.samples} sampel non-tumpang tindih) tidak di atas lempar koin — jangan entry memakai skor horizon ini.</div>`:'')+
     (Math.abs(sc)<20?'<div class="warnstrip">⚠ Sinyal lemah: skor di dalam pita netral ±20, arah belum jelas. Lebih aman menunggu skor menjauh dari nol dengan kesepakatan sumber tinggi.</div>':'')+
     (d.anomaly?.active?'<div class="warnstrip">⚠ '+d.anomaly.detail+'</div>':'')+
     (d.extra?.calGate?.hours!=null&&d.extra.calGate.hours<6?'<div class="dangerstrip">⛔ Event makro berdampak tinggi dalam '+Math.max(0,d.extra.calGate.hours).toFixed(1)+' jam: '+(d.extra.calGate.title||'')+' — keyakinan dibatasi.</div>':'');
@@ -608,16 +616,17 @@ function render(d){
     <div class="stat"><span>Konflik antar sumber</span><b class="num">${d.conflict==null?'—':d.conflict+'%'}</b></div>
     <div class="stat"><span>Volatilitas ATR 15m</span><b class="num">${d.atrPct==null?'—':d.atrPct.toFixed(2).replace('.',',')+'%'}</b></div>`;
   $('horizons').innerHTML=d.horizons.map(h=>{
-    const acc=h.mins>=5&&h.mins<=360?accuracyFor(d.coin,h.mins):null;
-    const lowAcc=acc&&acc.samples>=10&&acc.acc!=null&&acc.acc<50;
+    const acc=h.mins>=5?accuracyFor(d.coin,h.mins):null;
+    const lowAcc=h.mins<5||!acc||acc.samples<10||acc.acc==null||acc.acc<=50;
     let conf=h.confidence;
     if(conf!=null&&acc&&acc.samples>=10&&acc.acc!=null)conf=Math.round(conf*Math.min(1.15,Math.max(0.45,acc.acc/55)));
+    if(conf!=null&&lowAcc)conf=Math.min(conf,40);
     const heat=h.score==null?'':`background:linear-gradient(180deg,${h.score>=0?'rgba(0,229,160':'rgba(255,77,109'},${Math.min(0.30,Math.abs(h.score)/300)}),transparent)`;
     return `<div class="tile" style="${heat}"><span>${h.label}</span><b class="num ${Math.abs(h.score??0)<(h.threshold||25)?'':cls(h.score)}">${h.score==null?'—':sgn(h.score,0)}</b>
       <span class="dirchip" style="background:${h.score>=(h.threshold||25)?'rgba(0,179,137,.18)':h.score<=-(h.threshold||25)?'rgba(224,36,78,.16)':'rgba(130,140,180,.18)'}">${h.score>=(h.threshold||25)?'▲ Naik':h.score<=-(h.threshold||25)?'▼ Turun':'● Netral'}</span>
       ${scoreBar(h.score)}
       <span>${h.direction}${conf!=null?' · yakin '+conf+'%':''}</span><br>
-      <span>${acc&&acc.samples?'akurasi tercatat '+acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+')':'akurasi: belum ada sampel'}${lowAcc?' · <b style="color:var(--red)">jangan entry</b>':''}</span></div>`;
+      <span>${h.mins<5?'akurasi: belum terukur':acc&&acc.samples?'akurasi tercatat '+acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+')':'akurasi: belum ada sampel'}${lowAcc?' · <b style="color:var(--red)">jangan entry</b>':''}</span></div>`;
   }).join('');
   renderPlan(d);
   if(!$('cEntry').value&&d.price){$('cEntry').value=Math.round(d.price);$('cSl').value=Math.round(d.price*0.99);$('cTp').value=Math.round(d.price*1.02);}
@@ -858,7 +867,7 @@ function render(d){
 }
 function renderAccuracyPanel(d){
   const rows=loadRows(d.coin);
-  const cards=[5,15,30,60,180,360].map(mins=>{
+  const cards=[5,15,30,60,120,180,360,720,1440].map(mins=>{
     const a=accuracyFor(d.coin,mins),[verdict,color]=accVerdict(a.acc,a.samples);
     return `<div class="tile"><span>${mins<60?mins+' menit':(mins/60)+' jam'}</span>
       <b class="num" style="color:${accColor(a.acc,a.samples)}">${a.samples?a.acc.toFixed(0)+'%':'—'}</b>
@@ -872,7 +881,7 @@ function renderAccuracyPanel(d){
     return kv('Akurasi 15m rezim '+rg,a.samples?a.acc.toFixed(0)+'% ('+a.hits+'/'+a.samples+')':'belum ada sampel');
   }).join('');
   $('accuracyPanel').innerHTML=`<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${cards}</div>
-    <p class="mut" style="margin-top:9px">${rows.length} catatan ${d.coin} di browser ini${rows.length?' sejak '+new Date(rows[0].at).toLocaleString('id-ID'):''}. Patokan lempar koin 50%. Angka di bawah 50% berarti skor horizon itu lebih buruk dari tebakan acak pada sampel tercatat — jangan entry memakainya.</p>${byRegime}`;
+    <p class="mut" style="margin-top:9px">${rows.length} catatan ${d.coin} di browser ini${rows.length?' sejak '+new Date(rows[0].at).toLocaleString('id-ID'):''}. Patokan lempar koin 50%. Angka ≤50% berarti skor horizon itu lebih buruk dari tebakan acak pada sampel tercatat — jangan entry memakainya.</p>${byRegime}`;
 }
 function renderHistory(d){
   const rows=loadRows(d.coin);
