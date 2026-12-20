@@ -55,7 +55,7 @@ npx vercel dev         # jalankan seperti di Vercel
 
 ## Kalibrasi akurasi (sinkron Space CryptoPulse Pro)
 
-- Akurasi non-tumpang tindih per horizon tampil di hero; horizon <50% (≥10 sampel) ditandai jangan entry.
+- Akurasi non-tumpang tindih per horizon tampil di hero; horizon ≤50% atau sampel <10 ditandai jangan entry.
 - Ambang arah ±20 untuk horizon ≤15 menit (pita 10–19 netral lemah).
 - Komponen lambat (berita, funding, makro, ETF) diredam ×0,25 di ≤15 menit, penuh di ≥3 jam.
 - Komponen lemah tercatat (magnet likuidasi, premium Coinbase, fee mempool, momentum) ×0,7; tren EMA ×1,25.
