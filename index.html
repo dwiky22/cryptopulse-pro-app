@@ -239,6 +239,9 @@ body.focus .below{display:none}
 <section class="card"><h2>Arah per horizon waktu</h2><div class="tiles" id="horizons"></div>
 <p class="mut">Horizon detik sangat berisik. Keyakinan dikalibrasi akurasi tercatat browser ini; horizon berakurasi ≤50% atau sampel &lt;10 ditandai jangan entry.</p></section>
 
+<section class="card"><h2>Rencana 5–15 menit (scalping)</h2><div id="scalpPlan">—</div>
+<p class="mut">Bias dari tren candle 15 menit (lower/higher high-low, pantulan V, penolakan di resistance), posisi harga terhadap support/resistance, RSI/EMA/momentum, funding, dan posisi long/short. Harga di tengah range = TUNGGU, jangan mengejar. Gerbang akurasi tetap berlaku: akurasi tercatat ≤50%, sampel &lt;10, atau belum terukur = jangan entry; keyakinan tinggi hanya bila akurasi ≥60% dengan sampel ≥20. Bukan jaminan arah.</p></section>
+
 <div class="grid2">
   <section class="card"><h2>Rencana trade otomatis</h2>
     <div class="seg" id="planSeg"></div><div id="plan">—</div>
@@ -505,6 +508,96 @@ function renderCoins(d){
     `<span>Sumber aktif <b class="num">${d.sourcesOk}/${d.sourcesTotal}</b></span>`];
   $('tape').innerHTML=tapeItems.join('')+tapeItems.join('');
 }
+function rsi14(closes){
+  if(!closes||closes.length<15)return null;
+  let g=0,l=0;const xs=closes.slice(-15);
+  for(let i=1;i<xs.length;i++){const d=xs[i]-xs[i-1];if(d>0)g+=d;else l-=d;}
+  if(l===0)return 100;const rs=(g/14)/(l/14);return 100-100/(1+rs);
+}
+function renderScalpPlan(d){
+  const el=$('scalpPlan');if(!el)return;
+  const price=d.price,S=d.support,R=d.resistance;
+  if(!price||!S||!R||R<=S){el.innerHTML='<p class="mut">Level support/resistance belum tersedia — TUNGGU.</p>';return;}
+  const cs=d.candles||[],closes=cs.map(c=>c[4]);
+  // Agregasi candle 1m -> bucket 15m untuk tren lower/higher high-low
+  const buckets=[];
+  for(let i=0;i+14<cs.length;i+=15){const b=cs.slice(i,i+15);
+    buckets.push({h:Math.max(...b.map(c=>c[2])),l:Math.min(...b.map(c=>c[3])),c:b[b.length-1][4]});}
+  let trend=0,trendTxt='tren 15m datar';
+  if(buckets.length>=4){
+    const a=buckets[buckets.length-4],b=buckets[buckets.length-2],c=buckets[buckets.length-1];
+    if(c.h<b.h&&c.l<b.l&&b.h<=a.h){trend=-1;trendTxt='tren 15m turun (lower high + lower low)';}
+    else if(c.h>b.h&&c.l>b.l&&b.l>=a.l){trend=1;trendTxt='tren 15m naik (higher high + higher low)';}
+    else trendTxt='tren 15m campuran/sideways';
+  }
+  // Pantulan V: low tajam di 30 candle terakhir lalu harga pulih >0,4x ATR
+  const atr=d.atr||price*0.004;
+  const recent=cs.slice(-30);
+  const lowIdx=recent.length?recent.reduce((mi,c,i)=>c[3]<recent[mi][3]?i:mi,0):-1;
+  const vBounce=lowIdx>=0&&lowIdx<recent.length-2&&(price-recent[lowIdx][3])>0.4*atr;
+  const highIdx=recent.length?recent.reduce((mi,c,i)=>c[2]>recent[mi][2]?i:mi,0):-1;
+  const vDrop=highIdx>=0&&highIdx<recent.length-2&&(recent[highIdx][2]-price)>0.4*atr;
+  // Penolakan di resistance / support: wick panjang dekat level
+  const last5=cs.slice(-5);
+  const rejR=last5.some(c=>c[2]>=R-0.15*atr&&(c[2]-Math.max(c[1],c[4]))>0.35*(c[2]-c[3]||1));
+  const rejS=last5.some(c=>c[3]<=S+0.15*atr&&(Math.min(c[1],c[4])-c[3])>0.35*(c[2]-c[3]||1));
+  const rsi=rsi14(closes);
+  const ema9=closes.length?emaSeries(closes,9).pop():null;
+  const ema21=closes.length?emaSeries(closes,21).pop():null;
+  const mom5=closes.length>5?(price/closes[closes.length-6]-1)*100:null;
+  const hz15=(d.horizons||[]).find(h=>h.key==='15m')||{};
+  const score15=hz15.score;
+  const ls=d.lsRatio,longShare=ls?ls/(1+ls)*100:null;
+  let pts=trend*2;
+  if(ema9!=null&&ema21!=null)pts+=ema9>ema21?1:-1;
+  if(score15!=null)pts+=score15>=20?1:score15<=-20?-1:0;
+  if(mom5!=null)pts+=mom5>0.05?0.5:mom5<-0.05?-0.5:0;
+  if(rsi!=null){if(rsi>55&&rsi<75)pts+=0.5;else if(rsi<45&&rsi>25)pts-=0.5;}
+  const bias=pts>=1.5?'LONG':pts<=-1.5?'SHORT':'TUNGGU';
+  const pos=(price-S)/(R-S); // 0=support, 1=resistance
+  const mid=pos>0.35&&pos<0.65;
+  const acc=accuracyFor(d.coin,15);
+  const accBlock=!acc||acc.samples<10||acc.acc==null||acc.acc<=50;
+  const squeezeWarn=longShare!=null&&((bias==='SHORT'&&longShare>=70)||(bias==='LONG'&&longShare<=30));
+  let action='TUNGGU',clsV='v-mid',entryZone='—',inval='—',target='—',why='';
+  if(bias==='SHORT'){
+    entryZone=fmt(R-0.35*atr)+' – '+fmt(R);
+    inval=fmt(R+0.5*atr);target=fmt(Math.max(S,(R-0.175*atr)-1.5*(0.675*atr)));
+    if(accBlock){why='bias short, tapi gerbang akurasi 15m belum lolos — jangan entry';}
+    else if(pos>=0.65){action='SHORT';clsV=rejR?'v-ok':'v-mid';why=rejR?'harga di resistance dan ditolak (wick atas)':'harga dekat resistance, tunggu penolakan candle';if(!rejR)action='TUNGGU';}
+    else if(price<S){action='SHORT';clsV='v-mid';why='support tembus, momentum turun — waspada pantulan';entryZone=fmt(price)+' (breakdown)';}
+    else why=mid?'harga di tengah range — jangan short mengejar, tunggu pantulan ke resistance':'harga dekat support — short di sini rawan pantulan';
+  }else if(bias==='LONG'){
+    entryZone=fmt(S)+' – '+fmt(S+0.35*atr);
+    inval=fmt(S-0.5*atr);target=fmt(Math.min(R,(S+0.175*atr)+1.5*(0.675*atr)));
+    if(accBlock){why='bias long, tapi gerbang akurasi 15m belum lolos — jangan entry';}
+    else if(pos<=0.35){action='LONG';clsV=rejS||vBounce?'v-ok':'v-mid';why=rejS?'harga di support dan ditolak turun (wick bawah)':vBounce?'pantulan V dari support':'harga dekat support, tunggu konfirmasi pantulan';if(!rejS&&!vBounce)action='TUNGGU';}
+    else if(price>R){action='LONG';clsV='v-mid';why='resistance tembus, momentum naik — waspada fakeout';entryZone=fmt(price)+' (breakout)';}
+    else why=mid?'harga di tengah range — jangan long mengejar, tunggu turun ke support atau tembus resistance':'harga dekat resistance — long di sini rawan ditolak';
+  }else{
+    why='sinyal campuran, belum ada keunggulan arah 5–15 menit';
+    entryZone='long di '+fmt(S)+' / short di '+fmt(R);
+    inval='—';target='—';
+  }
+  if(d.anomaly?.active){action='TUNGGU';clsV='v-no';why='anomali lonjakan tanpa volume aktif';}
+  const reasons=[trendTxt,
+    vBounce?'pantulan V jangka sangat pendek':null,
+    vDrop?'penurunan tajam jangka sangat pendek':null,
+    rejR?'penolakan di resistance':null,rejS?'penolakan di support':null,
+    ema9!=null&&ema21!=null?('EMA9 '+(ema9>ema21?'di atas':'di bawah')+' EMA21'):null,
+    rsi!=null?('RSI '+rsi.toFixed(0)+(rsi<30?' (jenuh jual, rawan pantulan)':rsi>70?' (jenuh beli, rawan koreksi)':'')):null,
+    mom5!=null?('momentum 5m '+sgn(mom5)+'%'):null,
+    score15!=null?('skor 15m '+sgn(score15,0)):null,
+    d.funding!=null?('funding '+(d.funding*100).toFixed(4)+'%/8j'):null,
+    longShare!=null?('posisi long '+longShare.toFixed(0)+'%'+(squeezeWarn?' — rawan squeeze melawan bias':'')):'posisi long/short tidak tersedia'
+  ].filter(Boolean).join(' · ');
+  el.innerHTML=`<div class="verdict ${clsV}">${action==='TUNGGU'?'⏳ TUNGGU':'✅ '+action} — bias ${bias} · ${d.coin} ${fmt(price,price<10?3:2)}</div>`+
+    kv('Alasan',why)+
+    kv('Zona entry',entryZone)+kv('Invalidasi',inval,'neg')+kv('Target',target,'pos')+
+    kv('Support / Resistance',fmt(S)+' / '+fmt(R)+' · posisi harga '+Math.round(pos*100)+'% dari support ke resistance')+
+    kv('Akurasi tercatat 15m',acc&&acc.samples?acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+' sampel)'+(accBlock?' — jangan entry':''):'belum cukup sampel di browser ini — jangan entry')+
+    `<p class="mut">${reasons}. Update live tiap 15 detik mengikuti koin terpilih.</p>`;
+}
 function renderPlan(d){
   const hz=(d.horizons||[]).find(h=>h.key===planHorizon)||{};
   const score=hz.score,price=d.price,atr=d.atr||(price?price*0.004:0);
@@ -629,6 +722,7 @@ function render(d){
       <span>${h.direction}${conf!=null?' · yakin '+conf+'%':''}</span><br>
       <span>${h.mins<5?'akurasi: belum terukur':acc&&acc.samples?'akurasi tercatat '+acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+')':'akurasi: belum ada sampel'}${lowAcc?' · <b style="color:var(--red)">jangan entry</b>':''}</span></div>`;
   }).join('');
+  renderScalpPlan(d);
   renderPlan(d);
   if(!$('cEntry').value&&d.price){$('cEntry').value=Math.round(d.price);$('cSl').value=Math.round(d.price*0.99);$('cTp').value=Math.round(d.price*1.02);}
   renderCalc();renderPortfolio(d);
