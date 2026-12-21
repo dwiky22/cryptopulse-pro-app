@@ -239,7 +239,7 @@ body.focus .below{display:none}
 <section class="card"><h2>Arah per horizon waktu</h2><div class="tiles" id="horizons"></div>
 <p class="mut">Horizon detik sangat berisik. Keyakinan dikalibrasi akurasi tercatat browser ini; horizon berakurasi ≤50% atau sampel &lt;10 ditandai jangan entry.</p></section>
 
-<section class="card"><h2>Rencana 5–15 menit (scalping)</h2><div id="scalpPlan">—</div>
+<section class="card"><h2>Rencana per horizon: 5–15 menit sampai 24 jam</h2><div id="scalpPlan">—</div><div id="horizonPlans">—</div>
 <p class="mut">Bias dari tren candle 15 menit (lower/higher high-low, pantulan V, penolakan di resistance), posisi harga terhadap support/resistance, RSI/EMA/momentum, funding, dan posisi long/short. Harga di tengah range = TUNGGU, jangan mengejar. Gerbang akurasi tetap berlaku: akurasi tercatat ≤50%, sampel &lt;10, atau belum terukur = jangan entry; keyakinan tinggi hanya bila akurasi ≥60% dengan sampel ≥20. Bukan jaminan arah.</p></section>
 
 <div class="grid2">
@@ -598,6 +598,41 @@ function renderScalpPlan(d){
     kv('Akurasi tercatat 15m',acc&&acc.samples?acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+' sampel)'+(accBlock?' — jangan entry':''):'belum cukup sampel di browser ini — jangan entry')+
     `<p class="mut">${reasons}. Update live tiap 15 detik mengikuti koin terpilih.</p>`;
 }
+function renderHorizonPlans(d){
+  const el=$('horizonPlans');if(!el)return;
+  const price=d.price,S=d.support,R=d.resistance;
+  if(!price||!S||!R||R<=S){el.innerHTML='';return;}
+  const atr=d.atr||price*0.004,pos=(price-S)/(R-S);
+  const keys=['1j','2j','3j','6j','12j','24j'];
+  const rows=keys.map(k=>{
+    const hz=(d.horizons||[]).find(h=>h.key===k);if(!hz||hz.score==null)return '';
+    const mins=hz.mins,scale=Math.sqrt(mins/15),band=atr*scale;
+    const thr=hz.threshold||25;
+    const bias=hz.score>=thr?'LONG':hz.score<=-thr?'SHORT':'TUNGGU';
+    const acc=accuracyFor(d.coin,mins);
+    const accBlock=!acc||acc.samples<10||acc.acc==null||acc.acc<=50;
+    const highConf=acc&&acc.samples>=20&&acc.acc>=60;
+    let entry='—',inval='—',target='—',action='TUNGGU';
+    if(bias==='SHORT'){
+      const e=R-0.175*band;entry=fmt(R-0.35*band)+' – '+fmt(R);
+      inval=fmt(R+0.5*band);target=fmt(Math.max(S-band*(scale-1),e-1.5*(0.675*band)));
+      action=!accBlock&&pos>=0.65?'SHORT':'TUNGGU';
+    }else if(bias==='LONG'){
+      const e=S+0.175*band;entry=fmt(S)+' – '+fmt(S+0.35*band);
+      inval=fmt(S-0.5*band);target=fmt(Math.min(R+band*(scale-1),e+1.5*(0.675*band)));
+      action=!accBlock&&pos<=0.35?'LONG':'TUNGGU';
+    }else{
+      entry='long di '+fmt(S)+' / short di '+fmt(R);
+    }
+    if(d.anomaly?.active&&mins<=60)action='TUNGGU';
+    const gate=acc&&acc.samples&&acc.acc!=null?acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+')':'belum ada sampel';
+    return `<div class="kv"><span><b>${hz.label}</b> · skor ${sgn(hz.score,0)} · bias ${bias}${highConf?' · keyakinan tinggi':''}<br>
+      <span class="mut">entry ${entry} · invalidasi ${inval} · target ${target} · akurasi tercatat ${gate}${accBlock?' · ⛔ jangan entry':''}</span></span>
+      <b class="${action==='LONG'?'pos':action==='SHORT'?'neg':''}">${action}</b></div>`;
+  }).join('');
+  el.innerHTML='<h3 style="margin:14px 0 6px">Horizon 1 jam dan seterusnya</h3>'+rows+
+    '<p class="mut">Zona entry/invalidasi/target tiap horizon diskalakan ATR 15m × √(menit/15) terhadap support/resistance yang sama. Aksi hanya LONG/SHORT bila harga di zona entry dan gerbang akurasi horizon itu lolos; selain itu TUNGGU. Keyakinan tinggi hanya akurasi tercatat ≥60% dengan sampel ≥20.</p>';
+}
 function renderPlan(d){
   const hz=(d.horizons||[]).find(h=>h.key===planHorizon)||{};
   const score=hz.score,price=d.price,atr=d.atr||(price?price*0.004:0);
@@ -723,6 +758,7 @@ function render(d){
       <span>${h.mins<5?'akurasi: belum terukur':acc&&acc.samples?'akurasi tercatat '+acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+')':'akurasi: belum ada sampel'}${lowAcc?' · <b style="color:var(--red)">jangan entry</b>':''}</span></div>`;
   }).join('');
   renderScalpPlan(d);
+  renderHorizonPlans(d);
   renderPlan(d);
   if(!$('cEntry').value&&d.price){$('cEntry').value=Math.round(d.price);$('cSl').value=Math.round(d.price*0.99);$('cTp').value=Math.round(d.price*1.02);}
   renderCalc();renderPortfolio(d);
