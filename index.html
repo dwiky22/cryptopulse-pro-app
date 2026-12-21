@@ -633,6 +633,106 @@ function renderHorizonPlans(d){
   el.innerHTML='<h3 style="margin:14px 0 6px">Horizon 1 jam dan seterusnya</h3>'+rows+
     '<p class="mut">Zona entry/invalidasi/target tiap horizon diskalakan ATR 15m × √(menit/15) terhadap support/resistance yang sama. Aksi hanya LONG/SHORT bila harga di zona entry dan gerbang akurasi horizon itu lolos; selain itu TUNGGU. Keyakinan tinggi hanya akurasi tercatat ≥60% dengan sampel ≥20.</p>';
 }
+/* ===== Pencatatan panel rencana (tambahan 2026-12-22) =====
+   Snapshot panel per horizon disimpan tiap pencatatan berkala yang sama
+   (~5 menit per koin, lihat recordHistory) ke localStorage
+   cryptopulse-planlog-<coin>, retensi 30 hari, supaya hasil panel bisa
+   diukur: action LONG/SHORT dinilai target tercapai sebelum invalidasi
+   dalam horizonnya, TUNGGU dihitung terpisah. Logika bias/aksi/zona di
+   bawah mencerminkan renderScalpPlan (5m/15m) dan renderHorizonPlans
+   (1j-24j) persis; panel dan riwayat skor tidak diubah. */
+function scalpPlanData(d,mins){
+  const price=d.price,S=d.support,R=d.resistance;
+  if(!price||!S||!R||R<=S)return null;
+  const cs=d.candles||[],closes=cs.map(c=>c[4]);
+  const buckets=[];
+  for(let i=0;i+14<cs.length;i+=15){const b=cs.slice(i,i+15);
+    buckets.push({h:Math.max(...b.map(c=>c[2])),l:Math.min(...b.map(c=>c[3])),c:b[b.length-1][4]});}
+  let trend=0;
+  if(buckets.length>=4){
+    const a=buckets[buckets.length-4],b=buckets[buckets.length-2],c=buckets[buckets.length-1];
+    if(c.h<b.h&&c.l<b.l&&b.h<=a.h)trend=-1;
+    else if(c.h>b.h&&c.l>b.l&&b.l>=a.l)trend=1;
+  }
+  const atr=d.atr||price*0.004;
+  const recent=cs.slice(-30);
+  const lowIdx=recent.length?recent.reduce((mi,c,i)=>c[3]<recent[mi][3]?i:mi,0):-1;
+  const vBounce=lowIdx>=0&&lowIdx<recent.length-2&&(price-recent[lowIdx][3])>0.4*atr;
+  const last5=cs.slice(-5);
+  const rejR=last5.some(c=>c[2]>=R-0.15*atr&&(c[2]-Math.max(c[1],c[4]))>0.35*(c[2]-c[3]||1));
+  const rejS=last5.some(c=>c[3]<=S+0.15*atr&&(Math.min(c[1],c[4])-c[3])>0.35*(c[2]-c[3]||1));
+  const rsi=rsi14(closes);
+  const ema9=closes.length?emaSeries(closes,9).pop():null;
+  const ema21=closes.length?emaSeries(closes,21).pop():null;
+  const mom5=closes.length>5?(price/closes[closes.length-6]-1)*100:null;
+  const hz=(d.horizons||[]).find(h=>h.mins===mins)||{};
+  const score=hz.score!=null?hz.score:null;
+  let pts=trend*2;
+  if(ema9!=null&&ema21!=null)pts+=ema9>ema21?1:-1;
+  if(score!=null)pts+=score>=20?1:score<=-20?-1:0;
+  if(mom5!=null)pts+=mom5>0.05?0.5:mom5<-0.05?-0.5:0;
+  if(rsi!=null){if(rsi>55&&rsi<75)pts+=0.5;else if(rsi<45&&rsi>25)pts-=0.5;}
+  const bias=pts>=1.5?'LONG':pts<=-1.5?'SHORT':'TUNGGU';
+  const pos=(price-S)/(R-S);
+  const acc=accuracyFor(d.coin,mins);
+  const accGateBlocked=!acc||acc.samples<10||acc.acc==null||acc.acc<=50;
+  let action='TUNGGU',entryLow=null,entryHigh=null,inval=null,target=null;
+  if(bias==='SHORT'){
+    entryLow=R-0.35*atr;entryHigh=R;inval=R+0.5*atr;
+    target=Math.max(S,(R-0.175*atr)-1.5*(0.675*atr));
+    if(!accGateBlocked&&pos>=0.65&&rejR)action='SHORT';
+    else if(!accGateBlocked&&price<S){action='SHORT';entryLow=price;entryHigh=price;}
+  }else if(bias==='LONG'){
+    entryLow=S;entryHigh=S+0.35*atr;inval=S-0.5*atr;
+    target=Math.min(R,(S+0.175*atr)+1.5*(0.675*atr));
+    if(!accGateBlocked&&pos<=0.35&&(rejS||vBounce))action='LONG';
+    else if(!accGateBlocked&&price>R){action='LONG';entryLow=price;entryHigh=price;}
+  }
+  if(d.anomaly?.active)action='TUNGGU';
+  return {bias,action,entryLow,entryHigh,inval,target,posInRange:pos,score,accGateBlocked};
+}
+function horizonPlanData(d,mins){
+  const price=d.price,S=d.support,R=d.resistance;
+  if(!price||!S||!R||R<=S)return null;
+  const hz=(d.horizons||[]).find(h=>h.mins===mins);
+  if(!hz||hz.score==null)return null;
+  const atr=d.atr||price*0.004,pos=(price-S)/(R-S);
+  const scale=Math.sqrt(mins/15),band=atr*scale,thr=hz.threshold||25;
+  const bias=hz.score>=thr?'LONG':hz.score<=-thr?'SHORT':'TUNGGU';
+  const acc=accuracyFor(d.coin,mins);
+  const accGateBlocked=!acc||acc.samples<10||acc.acc==null||acc.acc<=50;
+  let action='TUNGGU',entryLow=null,entryHigh=null,inval=null,target=null;
+  if(bias==='SHORT'){
+    const e=R-0.175*band;entryLow=R-0.35*band;entryHigh=R;
+    inval=R+0.5*band;target=Math.max(S-band*(scale-1),e-1.5*(0.675*band));
+    action=!accGateBlocked&&pos>=0.65?'SHORT':'TUNGGU';
+  }else if(bias==='LONG'){
+    const e=S+0.175*band;entryLow=S;entryHigh=S+0.35*band;
+    inval=S-0.5*band;target=Math.min(R+band*(scale-1),e+1.5*(0.675*band));
+    action=!accGateBlocked&&pos<=0.35?'LONG':'TUNGGU';
+  }
+  if(d.anomaly?.active&&mins<=60)action='TUNGGU';
+  return {bias,action,entryLow,entryHigh,inval,target,posInRange:pos,score:hz.score,accGateBlocked};
+}
+function planSnapshot(d){
+  const price=d.price,S=d.support,R=d.resistance;
+  if(!price||!S||!R||R<=S)return null;
+  const plans={};
+  for(const [key,mins] of [['5m',5],['15m',15],['1j',60],['2j',120],['3j',180],['6j',360],['12j',720],['24j',1440]]){
+    plans[key]=mins<=15?scalpPlanData(d,mins):horizonPlanData(d,mins);
+  }
+  return {at:Date.now(),coin:d.coin,price,support:S,resistance:R,plans};
+}
+function recordPlanLog(d){
+  try{
+    const snap=planSnapshot(d);if(!snap)return;
+    let rows=[];try{rows=JSON.parse(localStorage.getItem('cryptopulse-planlog-'+d.coin)||'[]');}catch(e){}
+    const cutoff=Date.now()-30*864e5;
+    rows=rows.filter(r=>r&&r.at>cutoff);
+    rows.push(snap);
+    localStorage.setItem('cryptopulse-planlog-'+d.coin,JSON.stringify(rows.slice(-9000)));
+  }catch(e){}
+}
 function renderPlan(d){
   const hz=(d.horizons||[]).find(h=>h.key===planHorizon)||{};
   const score=hz.score,price=d.price,atr=d.atr||(price?price*0.004:0);
@@ -1072,6 +1172,7 @@ function recordHistory(d){
       const c={};for(const comp of d.components||[])if(comp.score!=null)c[comp.key]=comp.score;
       rows.push({at:Date.now(),price:d.price,score:d.score,h,c,regime:d.extra?.regimeDetail?.key||null});
       saveRows(d.coin,rows);
+      recordPlanLog(d);
       fetch('/api/history',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({coin:d.coin,score:d.score,price:d.price})}).catch(()=>{});
     }
   }catch(e){}
