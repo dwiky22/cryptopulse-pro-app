@@ -324,7 +324,7 @@ body.focus .below{display:none}
 
 <div class="brandstrip" aria-label="Sumber data"><img src="assets/logos/binance.png" alt="binance" title="Binance"><img src="assets/logos/okx.png" alt="okx" title="OKX"><img src="assets/logos/coinbase.png" alt="coinbase" title="Coinbase"><img src="assets/logos/kraken.png" alt="kraken" title="Kraken"><img src="assets/logos/deribit.png" alt="deribit" title="Deribit"><img src="assets/logos/coingecko.png" alt="coingecko" title="CoinGecko"><img src="assets/logos/defillama.png" alt="defillama" title="DefiLlama"><img src="assets/logos/alternative.png" alt="alternative" title="Alternative.me"><img src="assets/logos/bitbo.png" alt="bitbo" title="Bitbo ETF"><img src="assets/logos/yahoo.png" alt="yahoo" title="Yahoo Finance"><img src="assets/logos/mempool.png" alt="mempool" title="mempool.space"><img src="assets/logos/coinmetrics.png" alt="coinmetrics" title="CoinMetrics"><img src="assets/logos/cryptocom.png" alt="cryptocom" title="Crypto.com"><img src="assets/logos/lbank.png" alt="lbank" title="LBank"><img src="assets/logos/dydx.png" alt="dydx" title="dYdX"><img src="assets/logos/gdelt.png" alt="gdelt" title="GDELT"></div>
 <p class="foot">Data publik live: Binance, OKX, Coinbase, Kraken, Bitstamp, Gemini, Bitfinex, KuCoin, Gate, MEXC, HTX, Bitget, BingX, Deribit, Crypto.com, LBank, dYdX, CoinGecko, DefiLlama, Alternative.me, Bitbo, Yahoo Finance, mempool.space, CoinMetrics, GDELT, Wikipedia. Heatmap likuidasi adalah estimasi model; SOL memakai proksi BTC untuk opsi/on-chain berlabel. Arus exchange on-chain dan sentimen sosial adalah data berbayar: tampil tidak tersedia, tidak dikarang.<br>
-Skor = kecenderungan data dengan kalibrasi akurasi tercatat non-tumpang tindih, bukan jaminan naik/turun dan bukan nasihat keuangan. Horizon berakurasi tercatat ≤50% (atau sampel &lt;10) jangan dipakai entry. Rencana trade berbasis data, selalu pakai stop loss.</p>
+Skor = kecenderungan data dengan kalibrasi akurasi tercatat non-tumpang tindih, bukan jaminan naik/turun dan bukan nasihat keuangan. Horizon berakurasi tercatat ≤50% (atau sampel &lt;10) jangan dipakai entry; keyakinan tinggi hanya bila akurasi tercatat ≥60% dengan sampel ≥20, selain itu maksimal sedang. Rencana trade berbasis data, selalu pakai stop loss.</p>
 </div>
 <script>
 const $=(id)=>document.getElementById(id);
@@ -621,6 +621,7 @@ function render(d){
     let conf=h.confidence;
     if(conf!=null&&acc&&acc.samples>=10&&acc.acc!=null)conf=Math.round(conf*Math.min(1.15,Math.max(0.45,acc.acc/55)));
     if(conf!=null&&lowAcc)conf=Math.min(conf,40);
+    else if(conf!=null&&!(acc&&acc.samples>=20&&acc.acc>=60))conf=Math.min(conf,60); // yakin tinggi (>60%) hanya bila akurasi tercatat >=60% dan sampel >=20, sinkron Space
     const heat=h.score==null?'':`background:linear-gradient(180deg,${h.score>=0?'rgba(0,229,160':'rgba(255,77,109'},${Math.min(0.30,Math.abs(h.score)/300)}),transparent)`;
     return `<div class="tile" style="${heat}"><span>${h.label}</span><b class="num ${Math.abs(h.score??0)<(h.threshold||25)?'':cls(h.score)}">${h.score==null?'—':sgn(h.score,0)}</b>
       <span class="dirchip" style="background:${h.score>=(h.threshold||25)?'rgba(0,179,137,.18)':h.score<=-(h.threshold||25)?'rgba(224,36,78,.16)':'rgba(130,140,180,.18)'}">${h.score>=(h.threshold||25)?'▲ Naik':h.score<=-(h.threshold||25)?'▼ Turun':'● Netral'}</span>
