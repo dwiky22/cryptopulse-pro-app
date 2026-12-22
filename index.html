@@ -630,8 +630,19 @@ function renderHorizonPlans(d){
       <span class="mut">entry ${entry} · invalidasi ${inval} · target ${target} · akurasi tercatat ${gate}${accBlock?' · ⛔ jangan entry':''}</span></span>
       <b class="${action==='LONG'?'pos':action==='SHORT'?'neg':''}">${action}</b></div>`;
   }).join('');
+  let planOutcome='';
+  try{
+    const sum=planLogSummary(d.coin);
+    const parts=Object.entries(sum.horizons)
+      .filter(([,h])=>h.outcome.matureNonOverlap>0)
+      .map(([k,h])=>k+' target-dulu '+h.outcome.targetFirst+'/'+h.outcome.matureNonOverlap+
+        (h.outcome.directionSamples?' · arah '+h.outcome.directionHits+'/'+h.outcome.directionSamples:''));
+    planOutcome='<p class="mut">Hasil panel rencana tercatat di perangkat ini ('+sum.totalLogs+' snapshot): '+
+      (parts.length?parts.join(' · '):'belum ada sampel matang non-tumpang-tindih')+
+      '. Dinilai dari harga snapshot ~5 menit, bukan high/low intrabar.</p>';
+  }catch(e){}
   el.innerHTML='<h3 style="margin:14px 0 6px">Horizon 1 jam dan seterusnya</h3>'+rows+
-    '<p class="mut">Zona entry/invalidasi/target tiap horizon diskalakan ATR 15m × √(menit/15) terhadap support/resistance yang sama. Aksi hanya LONG/SHORT bila harga di zona entry dan gerbang akurasi horizon itu lolos; selain itu TUNGGU. Keyakinan tinggi hanya akurasi tercatat ≥60% dengan sampel ≥20.</p>';
+    '<p class="mut">Zona entry/invalidasi/target tiap horizon diskalakan ATR 15m × √(menit/15) terhadap support/resistance yang sama. Aksi hanya LONG/SHORT bila harga di zona entry dan gerbang akurasi horizon itu lolos; selain itu TUNGGU. Keyakinan tinggi hanya akurasi tercatat ≥60% dengan sampel ≥20.</p>'+planOutcome;
 }
 /* ===== Pencatatan panel rencana (tambahan 2026-12-22) =====
    Snapshot panel per horizon disimpan tiap pencatatan berkala yang sama
@@ -733,6 +744,51 @@ function recordPlanLog(d){
     localStorage.setItem('cryptopulse-planlog-'+d.coin,JSON.stringify(rows.slice(-9000)));
   }catch(e){}
 }
+/* Ringkasan hasil panel rencana dari planlog perangkat ini (tambahan
+   2026-12-22): hitungan bias LONG/SHORT/TUNGGU per horizon plus hasil
+   non-tumpang-tindih — target tercapai sebelum invalidasi dalam
+   jendela horizon dan akurasi arah — dinilai dari harga snapshot
+   ~5 menit berikutnya (bukan high/low intrabar, sentuhan di antara
+   snapshot tidak terlihat). TUNGGU dihitung terpisah, tidak dinilai. */
+function planLogSummary(coin){
+  let rows=[];try{rows=JSON.parse(localStorage.getItem('cryptopulse-planlog-'+coin)||'[]');}catch(e){}
+  rows=rows.filter(r=>r&&r.at&&r.price&&r.plans).sort((a,b)=>a.at-b.at);
+  const horizons={};
+  for(const [key,mins] of [['5m',5],['15m',15],['1j',60],['2j',120],['3j',180],['6j',360],['12j',720],['24j',1440]]){
+    const h={minutes:mins,total:0,long:0,short:0,tunggu:0,
+      outcome:{matureNonOverlap:0,targetFirst:0,invalFirst:0,neither:0,pending:0,
+        targetFirstPct:null,directionSamples:0,directionHits:0,directionHitPct:null}};
+    let nextAllowed=0;
+    for(let i=0;i<rows.length;i++){
+      const p=rows[i].plans[key];if(!p||!p.bias)continue;
+      h.total++;
+      if(p.bias==='LONG')h.long++;else if(p.bias==='SHORT')h.short++;else h.tunggu++;
+      if((p.bias!=='LONG'&&p.bias!=='SHORT')||p.target==null||p.inval==null)continue;
+      if(rows[i].at<nextAllowed)continue;
+      nextAllowed=rows[i].at+mins*60000;
+      const end=rows[i].at+mins*60000;
+      if(end>Date.now()){h.outcome.pending++;continue;}
+      let verdict='neither';
+      for(let j=i+1;j<rows.length&&rows[j].at<=end;j++){
+        const pr=rows[j].price;
+        if(p.bias==='LONG'){if(pr>=p.target){verdict='targetFirst';break;}if(pr<=p.inval){verdict='invalFirst';break;}}
+        else{if(pr<=p.target){verdict='targetFirst';break;}if(pr>=p.inval){verdict='invalFirst';break;}}
+      }
+      h.outcome.matureNonOverlap++;h.outcome[verdict]++;
+      const tol=(mins>=720?60:15)*60000;
+      const later=rows.find(r=>r.at>=end&&r.at<=end+tol);
+      if(later){h.outcome.directionSamples++;
+        if((p.bias==='LONG'&&later.price>rows[i].price)||(p.bias==='SHORT'&&later.price<rows[i].price))h.outcome.directionHits++;}
+    }
+    const o=h.outcome;
+    if(o.matureNonOverlap)o.targetFirstPct=Math.round(100*o.targetFirst/o.matureNonOverlap);
+    if(o.directionSamples)o.directionHitPct=Math.round(100*o.directionHits/o.directionSamples);
+    horizons[key]=h;
+  }
+  return {coin,totalLogs:rows.length,
+    firstAt:rows.length?rows[0].at:null,lastAt:rows.length?rows[rows.length-1].at:null,horizons};
+}
+if(typeof window!=='undefined')window.getPlanLogSummary=planLogSummary;
 function renderPlan(d){
   const hz=(d.horizons||[]).find(h=>h.key===planHorizon)||{};
   const score=hz.score,price=d.price,atr=d.atr||(price?price*0.004:0);
