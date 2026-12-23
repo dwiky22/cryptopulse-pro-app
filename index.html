@@ -634,8 +634,9 @@ function renderHorizonPlans(d){
   try{
     const sum=planLogSummary(d.coin);
     const parts=Object.entries(sum.horizons)
-      .filter(([,h])=>h.outcome.matureNonOverlap>0)
+      .filter(([,h])=>h.outcome.matureNonOverlap>0||h.outcome.unobserved>0)
       .map(([k,h])=>k+' target-dulu '+h.outcome.targetFirst+'/'+h.outcome.matureNonOverlap+
+        (h.outcome.unobserved?' · tak-teramati '+h.outcome.unobserved:'')+
         (h.outcome.directionSamples?' · arah '+h.outcome.directionHits+'/'+h.outcome.directionSamples:''));
     planOutcome='<p class="mut">Hasil panel rencana tercatat di perangkat ini ('+sum.totalLogs+' snapshot): '+
       (parts.length?parts.join(' · '):'belum ada sampel matang non-tumpang-tindih')+
@@ -756,7 +757,7 @@ function planLogSummary(coin){
   const horizons={};
   for(const [key,mins] of [['5m',5],['15m',15],['1j',60],['2j',120],['3j',180],['6j',360],['12j',720],['24j',1440]]){
     const h={minutes:mins,total:0,long:0,short:0,tunggu:0,
-      outcome:{matureNonOverlap:0,targetFirst:0,invalFirst:0,neither:0,pending:0,
+      outcome:{matureNonOverlap:0,targetFirst:0,invalFirst:0,neither:0,pending:0,unobserved:0,
         targetFirstPct:null,directionSamples:0,directionHits:0,directionHitPct:null}};
     let nextAllowed=0;
     for(let i=0;i<rows.length;i++){
@@ -768,13 +769,17 @@ function planLogSummary(coin){
       nextAllowed=rows[i].at+mins*60000;
       const end=rows[i].at+mins*60000;
       if(end>Date.now()){h.outcome.pending++;continue;}
-      let verdict='neither';
+      let verdict='neither',observed=false;
       for(let j=i+1;j<rows.length&&rows[j].at<=end;j++){
+        observed=true;
         const pr=rows[j].price;
         if(p.bias==='LONG'){if(pr>=p.target){verdict='targetFirst';break;}if(pr<=p.inval){verdict='invalFirst';break;}}
         else{if(pr<=p.target){verdict='targetFirst';break;}if(pr>=p.inval){verdict='invalFirst';break;}}
       }
-      h.outcome.matureNonOverlap++;h.outcome[verdict]++;
+      /* Tanpa snapshot di dalam jendela (terutama 5m, pencatatan +-5-10m)
+         target-vs-invalidasi tidak teramati: bukan matang/neither. */
+      if(observed){h.outcome.matureNonOverlap++;h.outcome[verdict]++;}
+      else h.outcome.unobserved++;
       const tol=(mins>=720?60:15)*60000;
       const later=rows.find(r=>r.at>=end&&r.at<=end+tol);
       if(later){h.outcome.directionSamples++;
