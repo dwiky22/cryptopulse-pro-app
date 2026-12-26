@@ -239,6 +239,9 @@ body.focus .below{display:none}
 <section class="card"><h2>Arah per horizon waktu</h2><div class="tiles" id="horizons"></div>
 <p class="mut">Horizon detik sangat berisik. Keyakinan dikalibrasi akurasi tercatat browser ini; horizon berakurasi ≤50% atau sampel &lt;10 ditandai jangan entry.</p></section>
 
+<section class="card"><h2>Analis Pro: konfluensi, rezim &amp; risiko</h2><div id="proAnalyst">—</div>
+<p class="mut">Panel tambahan ini merangkum bukti yang sudah ada, bukan sinyal baru: konfluensi skor antar-horizon hanya dihitung sebagai bukti bila akurasi tercatat horizon itu &gt;50% dengan sampel ≥20. Skor kuat tanpa akurasi terukur tetap TUNGGU. Data berbayar tetap tampil tidak tersedia, tidak dikarang.</p></section>
+
 <section class="card"><h2>Rencana per horizon: 5–15 menit sampai 24 jam</h2><div id="scalpPlan">—</div><div id="horizonPlans">—</div>
 <p class="mut">Bias dari tren candle 15 menit (lower/higher high-low, pantulan V, penolakan di resistance), posisi harga terhadap support/resistance, RSI/EMA/momentum, funding, dan posisi long/short. Harga di tengah range = TUNGGU, jangan mengejar. Gerbang akurasi tetap berlaku: akurasi tercatat ≤50%, sampel &lt;10, atau belum terukur = jangan entry; keyakinan tinggi hanya bila akurasi ≥60% dengan sampel ≥20. Bukan jaminan arah.</p></section>
 
@@ -354,7 +357,7 @@ const accColor=(acc,samples)=>samples<10?'var(--mut)':acc<=50?'var(--red)':acc<5
    Catatan per koin di localStorage pengunjung: {at,price,score,h:{key:skor},c:{kunciSumber:skor},regime}
    Sampel akurasi horizon H: pilih catatan berurutan dengan jarak >= H, nilai dari harga
    catatan pertama pada/ setelah at+H. Hanya skor berarah (|skor|>=ambang) yang dihitung. */
-const HKEYS={'5m':5,'15m':15,'30m':30,'1j':60,'2j':120,'3j':180,'6j':360,'12j':720,'24j':1440};
+const HKEYS={'5m':5,'15m':15,'30m':30,'1j':60,'2j':120,'3j':180,'6j':360,'12j':720,'24j':1440,'3h':4320,'7h':10080,'14h':20160,'30h':43200,'90h':129600,'180h':259200,'365h':525600};
 function loadRows(c){
   try{
     let rows=JSON.parse(localStorage.getItem('cryptopulse-history-'+c)||'[]');
@@ -370,6 +373,10 @@ function saveRows(c,rows){try{
   const kept=rows.slice(-9000).map(r=>r.at<slimBefore&&r.c?{at:r.at,price:r.price,score:r.score,h:r.h,c:{},regime:r.regime}:r);
   localStorage.setItem('cryptopulse-history-'+c,JSON.stringify(kept));
 }catch(e){}}
+function loadLongRows(c){try{const cutoff=Date.now()-800*864e5;return (JSON.parse(localStorage.getItem('cryptopulse-longlog-'+c)||'[]')).filter(r=>r.at>cutoff&&r.price).sort((a,b)=>a.at-b.at);}catch(e){return [];}}
+function recordLongLog(d){try{const rows=loadLongRows(d.coin),lastRow=rows[rows.length-1];
+  if(d.price&&(!lastRow||Date.now()-lastRow.at>20*3600*1000)){const h={};for(const hz of d.horizons||[])if(hz.mins>1440)h[hz.key]=hz.score;
+  rows.push({at:Date.now(),price:d.price,score:d.score,h});localStorage.setItem('cryptopulse-longlog-'+d.coin,JSON.stringify(rows.slice(-800)));}}catch(e){}}
 function priceAfter(rows,at){
   for(const r of rows){if(r.at>=at)return r.price;}
   return null;
@@ -384,7 +391,7 @@ function nonOverlap(rows,mins,getScore){
     if(r.at+mins*60000>now)continue;
     const exitRow=rows.find(x=>x.at>=r.at+mins*60000);
     if(!exitRow||exitRow.price===r.price)continue;
-    if(mins>=720&&exitRow.at>r.at+mins*60000+3600000)continue;
+    const tol=mins>=4320?mins*60000*0.25:3600000;if(mins>=720&&exitRow.at>r.at+mins*60000+tol)continue;
     const exit=exitRow.price;
     lastPick=r.at;picked.push(r.at);
     const correct=Math.sign(score)===Math.sign(exit-r.price);
@@ -396,7 +403,7 @@ function nonOverlap(rows,mins,getScore){
 }
 function accuracyFor(c,mins){
   const key=Object.keys(HKEYS).find(k=>HKEYS[k]===mins);
-  return nonOverlap(loadRows(c),mins,r=>r.h?.[key]??(key==='1j'?r.score:null));
+  return nonOverlap(mins>1440?loadLongRows(c):loadRows(c),mins,r=>r.h?.[key]??(key==='1j'?r.score:null));
 }
 function sourceBacktest(c,components){
   const rows=loadRows(c),out={};
@@ -859,6 +866,44 @@ function renderPortfolio(d){
 }
 
 
+
+function renderProAnalyst(d){
+  const el=$('proAnalyst');if(!el)return;
+  const sc=d.scoreRef??d.score??0,dir=sc>=20?1:sc<=-20?-1:0;
+  const rows=(d.horizons||[]).filter(h=>h.mins>=5).map(h=>{
+    const acc=accuracyFor(d.coin,h.mins),thr=h.threshold||25;
+    const aligned=dir!==0&&h.score!=null&&Math.sign(h.score)===dir&&Math.abs(h.score)>=thr;
+    const proven=acc&&acc.samples>=20&&acc.acc!=null&&acc.acc>50;
+    return {h,acc,aligned,proven};
+  });
+  const aligned=rows.filter(r=>r.aligned),provenAligned=aligned.filter(r=>r.proven);
+  const best=rows.filter(r=>r.proven).sort((a,b)=>b.acc.acc-a.acc.acc)[0];
+  const ageSec=d.updatedAt?Math.max(0,Math.round((Date.now()-new Date(d.updatedAt).getTime())/1000)):null;
+  const stale=ageSec==null||ageSec>120;
+  const pos=(d.price&&d.support&&d.resistance&&d.resistance>d.support)?(d.price-d.support)/(d.resistance-d.support):null;
+  const posTxt=pos==null?'support/resistance tidak tersedia':pos<0?'di bawah support (breakdown, waspada pantulan)':pos>1?'di atas resistance (breakout, waspada fakeout)':pos<=0.35?'dekat support ('+Math.round(pos*100)+'% range)':pos>=0.65?'dekat resistance ('+Math.round(pos*100)+'% range)':'tengah range ('+Math.round(pos*100)+'%) — jangan mengejar';
+  const rd=d.extra?.regimeDetail;
+  const verdict=(stale||dir===0||provenAligned.length===0)?'⛔ TUNGGU — jangan entry':'Bias '+(dir>0?'LONG':'SHORT')+' terukur di '+provenAligned.length+' horizon (keyakinan tetap rendah, bukan jaminan)';
+  const why=[];
+  if(stale)why.push('data basi/tidak ada cap waktu segar');
+  if(dir===0)why.push('skor acuan di pita netral ±20');
+  if(dir!==0&&provenAligned.length===0)why.push('tidak ada horizon searah dengan akurasi tercatat >50% dan sampel ≥20');
+  if(d.anomaly?.active)why.push('anomali lonjakan aktif');
+  if(d.extra?.calGate?.hours!=null&&d.extra.calGate.hours<6)why.push('event makro berdampak tinggi <6 jam');
+  el.innerHTML=
+    kv('Putusan analis pro',verdict)+
+    kv('Konfluensi antar-horizon',aligned.length+'/'+rows.length+' horizon searah skor acuan; terbukti akurasi >50% & sampel ≥20: '+provenAligned.length+(provenAligned.length?' ('+provenAligned.map(r=>r.h.label+' '+r.acc.acc.toFixed(0)+'%/'+r.acc.samples).join(', ')+')':''))+
+    kv('Horizon terukur terbaik',best?best.h.label+' akurasi '+best.acc.acc.toFixed(0)+'% ('+best.acc.hits+'/'+best.acc.samples+' sampel non-tumpang tindih)':'belum ada horizon >50% dengan sampel ≥20 di browser ini')+
+    kv('Rezim',(d.regime||'tidak tersedia')+(rd?' · efficiency 8j '+(rd.eff8h==null?'—':Math.round(rd.eff8h)+'%')+' · 2j '+(rd.eff2h==null?'—':Math.round(rd.eff2h)+'%'):'')+' · kesepakatan sumber '+(d.agreement==null?'—':d.agreement+'%')+' · konflik '+(d.conflict==null?'—':d.conflict+'%'))+
+    kv('Posisi harga vs S/R',posTxt+' · S '+(d.support?fmt(d.support):'—')+' · R '+(d.resistance?fmt(d.resistance):'—'))+
+    kv('Risiko volatilitas','ATR 15m '+(d.atrPct==null?'tidak tersedia':d.atrPct.toFixed(2).replace('.',',')+'% per candle')+' · invalidasi rencana per horizon di panel bawah, selalu pakai stop loss')+
+    kv('Alasan skor',(d.drivers||[]).slice(0,3).map(x=>x.label+' '+sgn(x.contribution,0)).join(' · ')||'tidak tersedia')+
+    kv('Penahan skor',(d.holders||[]).slice(0,3).map(x=>x.label+' '+sgn(x.contribution,0)).join(' · ')||'tidak ada penahan dominan')+
+    kv('Horizon bertingkat',(d.horizons||[]).filter(h=>h.mins>=5).map(h=>{const a=accuracyFor(d.coin,h.mins);return h.label+' '+(h.score==null?'—':sgn(h.score,0))+' ('+(a.samples?a.acc.toFixed(0)+'%/'+a.samples+' sampel':'belum terukur, keyakinan rendah')+')';}).join(' · '))+
+    kv('Kesegaran data',ageSec==null?'cap waktu tidak tersedia — anggap basi':ageSec+' detik lalu'+(stale?' — BASI, jangan entry':'')+' · sumber aktif '+(d.sourcesOk??'—')+'/'+(d.sourcesTotal??'—'))+
+    (why.length?'<p class="mut">Kenapa TUNGGU: '+why.join('; ')+'.</p>':'<p class="mut">Keyakinan tinggi hanya bila akurasi tercatat ≥60% dengan sampel ≥20; selain itu maksimal sedang/rendah.</p>');
+}
+
 function render(d){
   last=d;renderCoins(d);
   const bt=sourceBacktest(d.coin,d.components);
@@ -916,8 +961,9 @@ function render(d){
       <span class="dirchip" style="background:${h.score>=(h.threshold||25)?'rgba(0,179,137,.18)':h.score<=-(h.threshold||25)?'rgba(224,36,78,.16)':'rgba(130,140,180,.18)'}">${h.score>=(h.threshold||25)?'▲ Naik':h.score<=-(h.threshold||25)?'▼ Turun':'● Netral'}</span>
       ${scoreBar(h.score)}
       <span>${h.direction}${conf!=null?' · yakin '+conf+'%':''}</span><br>
-      <span>${h.mins<5?'akurasi: belum terukur':acc&&acc.samples?'akurasi tercatat '+acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+')':'akurasi: belum ada sampel'}${lowAcc?' · <b style="color:var(--red)">jangan entry</b>':''}</span></div>`;
+      <span>${h.mins<5?'akurasi: belum terukur':acc&&acc.samples?'akurasi tercatat '+acc.acc.toFixed(0)+'% ('+acc.hits+'/'+acc.samples+')':'akurasi: belum terukur (0 sampel), keyakinan rendah'}${lowAcc?' · <b style="color:var(--red)">jangan entry</b>':''}</span></div>`;
   }).join('');
+  renderProAnalyst(d);
   renderScalpPlan(d);
   renderHorizonPlans(d);
   renderPlan(d);
@@ -1233,7 +1279,7 @@ function recordHistory(d){
       const c={};for(const comp of d.components||[])if(comp.score!=null)c[comp.key]=comp.score;
       rows.push({at:Date.now(),price:d.price,score:d.score,h,c,regime:d.extra?.regimeDetail?.key||null});
       saveRows(d.coin,rows);
-      recordPlanLog(d);
+      recordPlanLog(d);recordLongLog(d);
       fetch('/api/history',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({coin:d.coin,score:d.score,price:d.price})}).catch(()=>{});
     }
   }catch(e){}
