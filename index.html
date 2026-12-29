@@ -108,7 +108,7 @@ label{font-size:12px;color:var(--mut);display:block;margin:9px 0 4px;font-weight
 canvas{width:100%;display:block;margin-top:8px}
 #spark{height:84px}#candles{height:230px}#corrChart{height:190px}
 .foot{text-align:center;color:var(--mut);font-size:12px;margin-top:24px;line-height:1.7;background:var(--tile);border:1px solid var(--line);border-radius:18px;padding:16px}
-body.focus .below{display:none}
+body.focus .below>*{display:none}body.focus .below>.focuskeep{display:block}
 .excell{display:inline-flex;align-items:center;gap:8px;font-weight:700}
 .exlogo{width:23px;height:23px;border-radius:50%;object-fit:cover;background:#fff;border:1px solid var(--line);flex:none}
 .srclogo{width:19px;height:19px;border-radius:50%;object-fit:cover;background:#fff;border:1px solid var(--line);vertical-align:-4px;margin-right:6px}
@@ -236,14 +236,14 @@ body.focus .below{display:none}
 </section>
 
 <div class="below">
-<section class="card"><h2>Arah per horizon waktu</h2><div class="tiles" id="horizons"></div>
-<p class="mut">Horizon detik sangat berisik. Keyakinan dikalibrasi akurasi tercatat browser ini; horizon berakurasi ≤50% atau sampel &lt;10 ditandai jangan entry.</p></section>
-
 <section class="card"><h2>Analis Pro: konfluensi, rezim &amp; risiko</h2><div id="proAnalyst">—</div>
 <p class="mut">Panel tambahan ini merangkum bukti yang sudah ada, bukan sinyal baru: konfluensi skor antar-horizon hanya dihitung sebagai bukti bila akurasi tercatat horizon itu &gt;50% dengan sampel ≥20. Skor kuat tanpa akurasi terukur tetap TUNGGU. Data berbayar tetap tampil tidak tersedia, tidak dikarang.</p></section>
 
-<section class="card"><h2>Rencana per horizon: 5–15 menit sampai 24 jam</h2><div id="scalpPlan">—</div><div id="horizonPlans">—</div>
+<section class="card focuskeep"><h2>Rencana trade struktur per horizon: 5–15 menit sampai 24 jam</h2><div id="scalpPlan">—</div><div id="horizonPlans">—</div>
 <p class="mut">Bias dari tren candle 15 menit (lower/higher high-low, pantulan V, penolakan di resistance), posisi harga terhadap support/resistance, RSI/EMA/momentum, funding, dan posisi long/short. Harga di tengah range = TUNGGU, jangan mengejar. Gerbang akurasi tetap berlaku: akurasi tercatat ≤50%, sampel &lt;10, atau belum terukur = jangan entry; keyakinan tinggi hanya bila akurasi ≥60% dengan sampel ≥20. Bukan jaminan arah.</p></section>
+
+<section class="card"><h2>Arah per horizon waktu</h2><div class="tiles" id="horizons"></div>
+<p class="mut">Horizon detik sangat berisik. Keyakinan dikalibrasi akurasi tercatat browser ini; horizon berakurasi ≤50% atau sampel &lt;10 ditandai jangan entry.</p></section>
 
 <div class="grid2">
   <section class="card"><h2>Rencana trade otomatis</h2>
