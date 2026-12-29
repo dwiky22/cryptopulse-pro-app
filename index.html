@@ -172,6 +172,52 @@ body.focus .below>*{display:none}body.focus .below>.focuskeep{display:block}
 .termrow{display:grid;grid-template-columns:64px 1fr 76px;gap:9px;align-items:center;font-size:12.5px;margin:5px 0}
 .termrow .bar{height:13px;border-radius:6px;background:var(--line);overflow:hidden}
 .termrow .bar i{display:block;height:100%;background:linear-gradient(90deg,#8b5cff,#00b7eb);transition:width .9s ease}
+/* mobile-support: additive small-screen layout only; ticker strip untouched */
+html{-webkit-text-size-adjust:100%}
+html,body{overflow-x:clip}
+img,svg,canvas{max-width:100%}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
+.grid2{grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr))}
+.tiles,.exgrid{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.compgrid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+@media(max-width:680px){
+body{background-attachment:scroll}
+.card{padding:14px;border-radius:20px}
+button{min-height:44px}
+.seg button{min-height:44px;padding:8px 13px}
+button[data-del]{min-width:44px;min-height:44px}
+.credit{min-height:44px}
+input,select{min-height:48px;font-size:16px}
+.pricerow>div:first-child{min-width:0!important}
+.big{font-size:clamp(32px,9.5vw,52px)}
+.gaugebox{min-width:0;width:min(220px,100%);margin:0 auto}
+.gaugebox svg{height:auto}
+.tiles{grid-template-columns:repeat(2,1fr)!important}
+.tile{padding:9px 6px}.tile b{font-size:22px}
+#spark{height:72px}#candles{height:200px}#corrChart{height:170px}
+.heatlvl{grid-template-columns:96px 1fr 88px;gap:7px;font-size:11.5px}
+.heatlvl>*{min-width:0}
+.heatlvl .now{overflow-wrap:anywhere;text-align:center}
+.heatlvl>span:last-child{overflow-wrap:break-word}
+.stablerow{grid-template-columns:84px 1fr 104px;gap:7px;font-size:11.5px}
+.etfrow{grid-template-columns:72px 1fr 80px;gap:7px}
+.etfdiv{grid-template-columns:52px 1fr 82px;gap:7px}
+.termrow{grid-template-columns:52px 1fr 68px;gap:7px}
+.heatrow{gap:7px}
+.heatrow>span:first-child{min-width:0!important;flex:0 1 44%}
+.heatrow .bar{min-width:32px}
+.heatrow>b,.heatrow>span:last-child{flex:0 1 auto;text-align:right;overflow-wrap:break-word}
+.kv{gap:8px}.kv>span{flex:1 1 auto;min-width:0}
+.kv b{flex:0 1 55%;overflow-wrap:break-word}
+.whalerow,.evrow{flex-wrap:wrap}
+.wallrow .wu{font-size:11px}
+.compcard .top{flex-wrap:wrap}
+table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+@media(max-width:560px){
+.pricerow>div:first-child{flex:0 0 100%!important}
+.gaugebox{flex:0 0 auto}
+}
 </style>
 </head>
 <body>
